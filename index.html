@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inkwell · Campus Literary Journal</title>
+<meta name="description" content="Inkwell is the campus literary journal: submit your writing, get it reviewed anonymously, and read the published issue.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3C15 12 7 19 7 27a13 13 0 0026 0C33 19 25 12 20 3Z' fill='%23A67B2B'/%3E%3Cpath d='M20 12L15 28l5-3 5 3-5-16Z' fill='%23000'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --bg:#F3F0EA;--bg-alt:#EAE5DC;--card:#F9F7F2;--ink:#181817;--mut:#585751;--line:#181817;--soft:#D4CFC3;
+  --ochre:#A67B2B;--sage:#6E8273;--oxblood:#8F3434;--teal:#2E5F68;--ok:#2E6B56;--warn:#8A5D0F;--bad:#8F3434;
+  --serif:"Fraunces",Georgia,serif;--sans:"Plus Jakarta Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#141413;--bg-alt:#1D1C1A;--card:#1B1A18;--ink:#EFECE6;--mut:#A9A59B;--line:#EFECE6;--soft:#3A3833;
+  --ochre:#D4A64E;--sage:#8CA392;--oxblood:#E07272;--teal:#68A6B2;--ok:#63B396;--warn:#E3B057;--bad:#E07272;color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;min-height:100svh}
+a{color:inherit}
+button{font:inherit;color:inherit}
+img{max-width:100%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:12px 20px;padding:12px clamp(14px,4vw,40px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);margin-right:auto}
+.brand svg{width:34px;height:34px;flex:0 0 auto}
+.brand-name{font:500 26px/1 var(--serif);letter-spacing:-.02em}
+.brand-name .well{color:var(--ochre)}
+.brand-sub{display:block;font:500 11px/1.2 var(--sans);color:var(--mut);letter-spacing:.02em;margin-top:3px}
+nav.main{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;max-width:100%}
+nav.main a{padding:8px 12px;border-radius:999px;text-decoration:none;font:600 14px var(--sans);color:var(--mut);white-space:nowrap}
+nav.main a:hover{color:var(--ink);background:var(--bg-alt)}
+nav.main a[aria-current="page"]{color:var(--bg);background:var(--ink)}
+.acct{display:flex;align-items:center;gap:10px;position:relative}
+.theme-btn{border:1px solid var(--soft);background:var(--card);border-radius:999px;width:38px;height:38px;cursor:pointer;display:grid;place-items:center}
+.avatar{width:38px;height:38px;border-radius:50%;border:2px solid var(--ochre);background:var(--ink);color:var(--bg);font:600 14px var(--sans);cursor:pointer}
+.menu{position:absolute;right:0;top:48px;width:250px;background:var(--card);border:1px solid var(--line);box-shadow:6px 6px 0 var(--soft);padding:8px;z-index:30}
+.menu[hidden]{display:none}
+.menu .who{padding:8px 10px 10px;border-bottom:1px solid var(--soft);margin-bottom:6px}
+.menu .who b{display:block}
+.menu a,.menu button{display:block;width:100%;text-align:left;padding:9px 10px;border:0;background:none;text-decoration:none;cursor:pointer;font-size:14px}
+.menu a:hover,.menu button:hover{background:var(--bg-alt)}
+
+main{max-width:1200px;margin:0 auto;padding:24px clamp(14px,4vw,40px) 80px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:28px 0 12px}
+h3{font-size:21px;line-height:1.25;margin-bottom:4px}
+p{margin:0 0 10px}
+.lede{color:var(--mut);max-width:62ch}
+.hint{color:var(--mut);font-size:14px}
+.small{font-size:13px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.3fr .9fr;gap:32px;align-items:end;padding:clamp(18px,4vw,40px) 0 clamp(26px,4vw,40px);border-bottom:1px solid var(--line)}
+.hero h1{font-size:clamp(52px,9vw,118px);line-height:.9;letter-spacing:-.035em;margin:6px 0 18px}
+.hero .issue-name{font:500 15px var(--sans);color:var(--mut)}
+.hero-aside{border-left:1px solid var(--line);padding-left:24px}
+.deadline{font:500 clamp(30px,4vw,44px)/1 var(--serif);margin:4px 0 6px}
+.deadline small{display:block;font:500 13px var(--sans);color:var(--mut);margin-top:8px}
+.state{display:inline-block;font:600 12px var(--sans);padding:4px 10px;border-radius:999px;border:1px solid currentColor}
+.state.open{color:var(--ok)}.state.closed{color:var(--bad)}.state.soon{color:var(--warn)}
+.editorial{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:24px;padding:28px 0;border-bottom:1px solid var(--soft)}
+.editorial .label{font:600 13px var(--sans);color:var(--ochre)}
+.editorial p{font:400 19px/1.75 var(--serif);max-width:64ch;margin:0}
+
+/* genre + cards */
+.g-Poetry{--gc:var(--oxblood)}.g-Short-story{--gc:var(--teal)}.g-Essay{--gc:var(--ochre)}.g-Flash-fiction{--gc:var(--sage)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+.chip{border:1px solid var(--line);background:transparent;padding:7px 15px;border-radius:999px;font:600 13px var(--sans);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gc,var(--ink));margin-right:7px;vertical-align:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px;margin-top:16px}
+.piece{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gc,var(--ink));padding:20px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:220px;transition:box-shadow .15s,transform .15s}
+.piece:hover{box-shadow:6px 6px 0 var(--soft);transform:translateY(-2px)}
+.piece .genre{font:600 12px var(--sans);color:var(--gc)}
+.piece h3{font-size:24px}
+.piece .by{font:500 14px var(--sans);color:var(--mut)}
+.piece .excerpt{font:400 16px/1.6 var(--serif);color:var(--ink);opacity:.85;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
+.piece .foot{margin-top:auto;padding-top:10px;border-top:1px dashed var(--soft);font-size:13px;color:var(--mut)}
+.genre-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:34px}
+.genre-head h2{margin:0;font-size:30px}
+
+/* generic blocks */
+.panel{background:var(--card);border:1px solid var(--line);padding:clamp(16px,3vw,26px)}
+.panel+.panel{margin-top:16px}
+.stack{display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>.grow{flex:1 1 200px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.pill{display:inline-block;font:600 12px var(--sans);padding:3px 10px;border-radius:999px;border:1px solid var(--soft);background:var(--bg);color:var(--mut);white-space:nowrap}
+.st-Received{color:var(--mut)}
+.st-Under-Review{color:var(--teal);border-color:var(--teal)}
+.st-Reviewed{color:var(--warn);border-color:var(--warn)}
+.st-Accepted,.st-Pass,.st-Completed,.st-Approved,.st-Published{color:var(--ok);border-color:var(--ok)}
+.st-Revise,.st-Struggled,.st-Pending{color:var(--warn);border-color:var(--warn)}
+.st-Declined,.st-Fail,.st-Rejected,.st-Could-not-complete{color:var(--bad);border-color:var(--bad)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.note{border-left:3px solid var(--ochre);background:var(--bg-alt);padding:12px 14px;margin-top:12px}
+.note b{display:block;font-size:13px;margin-bottom:4px}
+.empty{border:1px dashed var(--soft);padding:22px;color:var(--mut);text-align:center}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:18px 0 18px}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;font:600 14px var(--sans);color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--ochre);color:#fff;font-size:11px;margin-left:4px;text-align:center}
+
+/* forms */
+form.f{max-width:720px}
+label,.lbl{display:block;font:600 14px var(--sans);margin:16px 0 6px}
+label .opt{font-weight:400;color:var(--mut)}
+input,select,textarea{width:100%;font:15px/1.5 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:2px;padding:10px 12px}
+textarea{min-height:120px;resize:vertical}
+input[type=checkbox],input[type=radio]{width:auto}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:14px}
+.check input{margin-top:5px}
+.err{color:var(--bad);font-size:13px;min-height:0;margin-top:4px}
+.err:empty{display:none}
+.form-err{border:1px solid var(--bad);color:var(--bad);padding:10px 12px;margin-top:14px;background:color-mix(in srgb,var(--bad) 6%,transparent)}
+.form-err:empty{display:none}
+[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);border-radius:999px;font:600 14px var(--sans);padding:10px 20px;cursor:pointer;text-decoration:none;margin-top:16px}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.alt{background:transparent;color:var(--ink)}
+.btn.sm{padding:6px 14px;font-size:13px;margin-top:0}
+.btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+.wc{font-size:13px;margin-top:4px;color:var(--mut)}
+.wc.over{color:var(--bad);font-weight:600}
+.score{display:flex;gap:6px;flex-wrap:wrap}
+.score input{position:absolute;opacity:0;pointer-events:none}
+.score label{margin:0;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);cursor:pointer;font:600 16px var(--sans);background:var(--bg)}
+.score input:checked+label{background:var(--ink);color:var(--bg)}
+.score input:focus-visible+label{outline:2px solid var(--ochre);outline-offset:2px}
+.crit-desc{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--soft);vertical-align:top}
+th{background:var(--bg-alt);font:600 13px var(--sans);white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:2px;max-width:720px;width:calc(100% - 24px);background:var(--bg);color:var(--ink);padding:0;box-shadow:10px 10px 0 rgba(24,24,23,.25)}
+dialog::backdrop{background:rgba(24,24,23,.6)}
+.dlg{padding:clamp(18px,4vw,30px);max-height:calc(100dvh - 40px);overflow:auto}
+.dlg-x{float:right;border:1px solid var(--line);background:var(--card);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1}
+.reading{font:400 19px/1.85 var(--serif);white-space:pre-line;margin:18px 0;max-width:62ch}
+.comment{border-top:1px solid var(--soft);padding:12px 0}
+.comment .who{font-weight:600;font-size:14px}
+
+/* auth */
+.auth{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100svh - 70px);margin:-24px calc(-1 * clamp(14px,4vw,40px)) -80px}
+.auth-form{padding:clamp(24px,6vw,72px);display:flex;align-items:center;justify-content:center}
+.auth-form>div{width:min(100%,440px)}
+.auth-art{background:var(--ink);color:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,6vw,72px);position:relative;overflow:hidden}
+.auth-art .word{font:500 clamp(64px,9vw,128px)/.9 var(--serif);letter-spacing:-.05em}
+.auth-art .word .well{color:var(--ochre)}
+.auth-art p{color:color-mix(in srgb,var(--bg) 75%,transparent);max-width:36ch;margin-top:18px;font:400 18px/1.6 var(--serif)}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:22px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:999px;cursor:pointer;font:600 14px var(--sans);color:var(--mut)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.linkbtn{border:0;background:none;padding:0;color:var(--ochre);text-decoration:underline;cursor:pointer;font:600 14px var(--sans)}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font:600 14px var(--sans);transition:transform .25s;z-index:60;max-width:calc(100vw - 24px)}
+#toast.show{transform:translate(-50%,0)}
+#toast.bad{background:var(--bad);color:#fff}
+.loading{padding:40px 0;color:var(--mut)}
+.guide-list{counter-reset:none}
+.guide-item{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 0;border-bottom:1px solid var(--soft)}
+.guide-item h3{font-size:20px}
+.guide-item p{font:400 18px/1.7 var(--serif);margin:0;max-width:62ch}
+.footer{border-top:1px solid var(--line);margin-top:40px;padding-top:16px;font-size:13px;color:var(--mut)}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr}
+  .hero-aside{border-left:0;border-top:1px solid var(--soft);padding:16px 0 0}
+  .editorial,.guide-item{grid-template-columns:1fr;gap:6px}
+  .auth{grid-template-columns:1fr}
+  .auth-art{order:-1;min-height:180px;padding:24px}
+  .auth-art p{display:none}
+  .auth-art .word{font-size:64px}
+}
+@media (max-width:640px){
+  .bar{padding:10px 14px}
+  nav.main{order:3;width:100%}
+  .brand-sub{display:none}
+  .grid{grid-template-columns:1fr}
+  .btn{min-height:44px}
+  .tw table{min-width:640px}
+  .reading{font-size:18px}
+}
+@media print{header.top,.no-print{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="#/" aria-label="Inkwell home">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3C15 12 7 19 7 27a13 13 0 0026 0C33 19 25 12 20 3Z" fill="var(--ochre)"/><path d="M20 12L15 28l5-3 5 3-5-16Z" fill="var(--ink)"/></svg>
+      <span><span class="brand-name">Ink<span class="well">well</span></span><span class="brand-sub">Campus Literary Journal</span></span>
+    </a>
+    <nav class="main" id="nav" aria-label="Main"></nav>
+    <div class="acct">
+      <button class="theme-btn" id="theme" type="button" aria-label="Switch to dark mode" title="Light / dark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+      <div id="acct-slot"></div>
+    </div>
+  </div>
+</header>
+<main id="app" tabindex="-1"><p class="loading">Loading Inkwell…</p></main>
+<dialog id="dlg" aria-modal="true"><div class="dlg" id="dlg-body"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================== CONFIG ================== */
+const SUPABASE_URL = "https://mlcrobxfxujrjzxvskqy.supabase.co";
+const SUPABASE_KEY = "sb_publishable_tOpueJTuzxVNl2coysZkUw_WAhcRaWL"; // publishable key: safe in the browser; data is protected by RLS
+
+/* ================== HELPERS ================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const words = t => (String(t || "").trim().match(/\S+/g) || []).length;
+const GENRES = ["Poetry", "Short story", "Essay", "Flash fiction"];
+const gk = g => "g-" + String(g || "").replace(/ /g, "-");
+const sk = s => "st-" + String(s || "").replace(/ /g, "-");
+const ROLE_LABEL = { student: "Writer", reviewer: "Reviewer", tester: "Scrum tester", editor: "Faculty editor" };
+const fmtDate = d => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const fmtDateTime = d => d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
+const isGdoc = u => /^https:\/\/docs\.google\.com\/document\//i.test(String(u || "").trim());
+const safeUrl = u => /^https:\/\//i.test(String(u || "")) ? String(u) : "";
+const STATUS_HELP = {
+  "Received": "We have your piece. The editor will assign two reviewers.",
+  "Under Review": "Two reviewers are reading and scoring your piece.",
+  "Reviewed": "Both reviews are in. The editor is making a decision.",
+  "Accepted": "Accepted for publication.",
+  "Revise": "The editor has asked for a revision. See the note below.",
+  "Declined": "Not accepted this time. See the note below."
+};
+const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } } };
+
+function toast(msg, bad = false) {
+  const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", bad); t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3400);
+}
+function errMsg(e) {
+  const m = (e && (e.message || e.error_description || e.msg)) || String(e || "Something went wrong.");
+  if (/Failed to fetch|NetworkError/i.test(m)) return "Can't reach the Inkwell server. Check your connection and try again.";
+  if (/Invalid login credentials/i.test(m)) return "Email or password is incorrect.";
+  if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in.";
+  if (/User already registered/i.test(m)) return "An account with this email already exists. Sign in instead.";
+  return m;
+}
+function openDlg(html) { $("#dlg-body").innerHTML = html; const d = $("#dlg"); if (!d.open) d.showModal(); $("#dlg-body").scrollTop = 0; }
+function closeDlg() { const d = $("#dlg"); if (d.open) d.close(); }
+const X = `<button class="dlg-x" type="button" data-close aria-label="Close">×</button>`;
+function fieldErr(form, name, msg) {
+  const el = form.elements[name]; const box = form.querySelector(`[data-err="${name}"]`);
+  if (el && el.setAttribute) el.setAttribute("aria-invalid", msg ? "true" : "false");
+  if (box) box.textContent = msg || "";
+  return !msg;
+}
+function busy(btn, on, label) { if (!btn) return; if (on) { btn.dataset.l = btn.textContent; btn.textContent = label || "Saving…"; btn.disabled = true } else { btn.textContent = btn.dataset.l || btn.textContent; btn.disabled = false } }
+function csvDownload(name, rows) {
+  const cell = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const blob = new Blob(["﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/* ================== SUPABASE ================== */
+let sb = null;
+const S = { session: null, profile: null, issue: null, issues: [], genre: "All", deskTab: "new", qaTab: "tests", recovering: false, authMode: "signin" };
+async function rpc(name, args) { const { data, error } = await sb.rpc(name, args || {}); if (error) throw error; return data; }
+async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
+
+async function loadProfile() {
+  if (!S.session) { S.profile = null; return; }
+  const rows = await q(sb.from("profiles").select("id,full_name,email,role").eq("id", S.session.user.id));
+  S.profile = rows[0] || { id: S.session.user.id, full_name: S.session.user.email, email: S.session.user.email, role: "student" };
+}
+async function loadIssues() {
+  S.issues = await q(sb.from("issues").select("*").order("deadline", { ascending: false }));
+  S.issue = S.issues.find(i => i.is_current) || null;
+}
+const role = () => S.profile?.role || null;
+const signedIn = () => !!S.session;
+function issueState(i) {
+  if (!i) return { key: "closed", label: "No open issue" };
+  const now = new Date();
+  if (i.opens_at && now < new Date(i.opens_at + "T00:00:00")) return { key: "soon", label: "Opens " + fmtDate(i.opens_at) };
+  if (now > new Date(i.deadline)) return { key: "closed", label: "Submissions closed" };
+  return { key: "open", label: "Submissions open" };
+}
+function daysLeft(i) { const ms = new Date(i.deadline) - new Date(); return Math.ceil(ms / 86400000); }
+
+/* ================== CHROME (nav + account) ================== */
+const NAV = () => {
+  const r = role(), items = [["#/", "Magazine"], ["#/guidelines", "Guidelines"]];
+  if (r === "student") items.push(["#/submit", "Submit"], ["#/mine", "My submissions"]);
+  if (r === "reviewer") items.push(["#/queue", "My queue"]);
+  if (r === "editor") items.push(["#/desk", "Editor desk"]);
+  if (r === "tester" || r === "editor") items.push(["#/qa", "Sprint testing"]);
+  if (signedIn()) items.push(["#/testing", "User testing"]);
+  return items;
+};
+function renderChrome() {
+  const path = location.hash.split("?")[0] || "#/";
+  $("#nav").innerHTML = NAV().map(([h, l]) => `<a href="${h}" ${(path === h || (h === "#/" && path === "#")) ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+  if (!signedIn()) { $("#acct-slot").innerHTML = `<a class="btn sm" href="#/signin">Sign in</a>`; return; }
+  const p = S.profile || {}, ini = (p.full_name || p.email || "?").split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
+  $("#acct-slot").innerHTML = `<button class="avatar" id="avatar" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">${esc(ini)}</button>
+  <div class="menu" id="menu" hidden><div class="who"><b>${esc(p.full_name)}</b><span class="hint small">${esc(p.email)}</span><br><span class="pill">${esc(ROLE_LABEL[p.role] || p.role)}</span></div>
+  <a href="#/account">Account</a><button type="button" data-act="signout">Sign out</button></div>`;
+}
+document.addEventListener("click", e => {
+  const av = e.target.closest("#avatar"), m = $("#menu");
+  if (av) { m.hidden = !m.hidden; av.setAttribute("aria-expanded", String(!m.hidden)); return; }
+  if (m && !m.hidden && !e.target.closest("#menu")) m.hidden = true;
+});
+
+/* theme */
+function applyTheme(t) { if (t === "dark") document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme; $("#theme").setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode"); }
+applyTheme(store.get("inkwell-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("#theme").addEventListener("click", () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; store.set("inkwell-theme", t); applyTheme(t); });
+
+/* ================== ROUTER ================== */
+const ROUTES = {
+  "#/": viewMagazine, "#/guidelines": viewGuidelines, "#/signin": viewAuth, "#/submit": viewSubmit, "#/mine": viewMine,
+  "#/queue": viewQueue, "#/desk": viewDesk, "#/qa": viewQA, "#/testing": viewUAT, "#/account": viewAccount
+};
+const NEEDS = { "#/submit": ["student"], "#/mine": ["student"], "#/queue": ["reviewer"], "#/desk": ["editor"], "#/qa": ["tester", "editor"], "#/testing": "any", "#/account": "any" };
+async function render() {
+  const path = (location.hash.split("?")[0] || "#/").replace(/^#$/, "#/");
+  if (S.recovering) { renderChrome(); return viewSetPassword(); }
+  const need = NEEDS[path];
+  if (need && !signedIn()) { S.after = path; location.hash = "#/signin"; return; }
+  if (Array.isArray(need) && !need.includes(role())) { renderChrome(); $("#app").innerHTML = `<h2>Not available for your account</h2><p class="lede">This page is for ${need.map(r => ROLE_LABEL[r]).join(" or ")} accounts. You are signed in as a ${esc(ROLE_LABEL[role()] || role())}.</p><a class="btn" href="#/">Go to the magazine</a>`; return; }
+  if (path === "#/signin" && signedIn()) { location.hash = "#/"; return; }
+  renderChrome();
+  const view = ROUTES[path] || viewMagazine;
+  const app = $("#app");
+  try { await view(app); } catch (e) { console.error(e); app.innerHTML = `<h2>We couldn't load this page</h2><p class="lede">${esc(errMsg(e))}</p><button class="btn" type="button" onclick="render()">Try again</button>`; }
+}
+window.addEventListener("hashchange", () => { closeDlg(); render().then(() => { window.scrollTo(0, 0) }); });
+document.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeDlg(); });
+$("#dlg").addEventListener("click", e => { if (e.target === $("#dlg")) closeDlg(); });
+
+/* ================== MAGAZINE (US10, US11, US13, US14) ================== */
+function issueHero(i) {
+  if (!i) return `<section class="hero"><div><h1>Inkwell</h1><p class="lede">The editor hasn't opened an issue yet. Check back soon.</p></div></section>`;
+  const st = issueState(i), d = daysLeft(i);
+  const cta = role() === "student" && st.key === "open" ? `<a class="btn" href="#/submit">Submit your writing</a>` : (!signedIn() && st.key === "open" ? `<a class="btn" href="#/signin">Sign in to submit</a>` : "");
+  return `<section class="hero">
+    <div><p class="issue-name">${esc(i.title)}</p><h1>${esc(i.theme)}</h1><p class="lede">${esc(i.theme_description || "")}</p></div>
+    <aside class="hero-aside" aria-label="Submission deadline">
+      <span class="state ${st.key}">${esc(st.label)}</span>
+      <p class="deadline">${esc(fmtDate(i.deadline))}<small>${st.key === "open" ? `Submission deadline · ${d} day${d === 1 ? "" : "s"} left` : st.key === "closed" ? "The submission form is closed for this issue." : "Submission deadline"}</small></p>
+      ${i.publication_date ? `<p class="hint">Publishing ${esc(fmtDate(i.publication_date))}</p>` : ""}
+      ${cta}
+    </aside></section>`;
+}
+async function viewMagazine(app) {
+  await loadIssues();
+  // Show the current issue; if it has nothing published yet, fall back to the latest issue that does.
+  let shown = S.issue, pieces = shown ? await rpc("get_magazine", { p_issue: shown.id }) : [];
+  if (!pieces.length) for (const i of S.issues) { if (i.id === shown?.id) continue; const p = await rpc("get_magazine", { p_issue: i.id }); if (p.length) { shown = i; pieces = p; break; } }
+  S.pieces = pieces; S.shownIssue = shown;
+  const issueSwitch = S.issues.length > 1 ? `<label class="sr" for="issue-pick">Issue</label><select id="issue-pick" style="max-width:320px">${S.issues.map(i => `<option value="${i.id}" ${i.id === shown?.id ? "selected" : ""}>${esc(i.title)}</option>`).join("")}</select>` : "";
+  app.innerHTML = `${issueHero(S.issue)}
+    ${shown && shown.editorial_note ? `<section class="editorial"><div class="label">From the editor<br><span class="hint">${esc(shown.title)}</span></div><p>${esc(shown.editorial_note)}</p></section>` : ""}
+    <div class="row" style="margin-top:18px;justify-content:space-between"><div class="chips" role="group" aria-label="Filter by genre" id="chips"></div>${issueSwitch}</div>
+    <div id="pieces"></div>
+    <p class="footer">Every piece in Inkwell was read by two anonymous reviewers and chosen by the faculty editor. <a href="#/guidelines">Read the submission guidelines</a>.</p>`;
+  drawPieces();
+  $("#issue-pick")?.addEventListener("change", async e => {
+    const i = S.issues.find(x => x.id === e.target.value); S.shownIssue = i; S.pieces = await rpc("get_magazine", { p_issue: i.id });
+    const ed = $(".editorial"); if (ed) ed.outerHTML = i.editorial_note ? `<section class="editorial"><div class="label">From the editor<br><span class="hint">${esc(i.title)}</span></div><p>${esc(i.editorial_note)}</p></section>` : "";
+    drawPieces();
+  });
+}
+function drawPieces() {
+  const all = S.pieces || [], f = S.genre;
+  $("#chips").innerHTML = ["All", ...GENRES].map(g => `<button type="button" class="chip ${g === "All" ? "" : gk(g)}" data-genre="${esc(g)}" aria-pressed="${f === g}">${g === "All" ? `All genres (${all.length})` : `<span class="dot"></span>${esc(g)}`}</button>`).join("");
+  const groups = GENRES.filter(g => f === "All" || f === g).map(g => [g, all.filter(p => p.genre === g)]).filter(([, l]) => l.length);
+  $("#pieces").innerHTML = groups.length ? groups.map(([g, l]) => `<section class="${gk(g)}"><div class="genre-head"><h2><span class="dot"></span>${esc(g)}</h2><span class="hint">${l.length} piece${l.length === 1 ? "" : "s"}</span></div>
+    <div class="grid">${l.map(p => `<button type="button" class="piece ${gk(p.genre)}" data-read="${p.id}"><span class="genre">${esc(p.genre)}</span><h3>${esc(p.title)}</h3><span class="by">by ${esc(p.author_name)}</span>${p.body ? `<p class="excerpt">${esc(p.body)}</p>` : ""}<span class="foot">${p.approved_comments ? `${p.approved_comments} reader comment${p.approved_comments === 1 ? "" : "s"}` : "Read the piece"}</span></button>`).join("")}</div></section>`).join("")
+    : `<div class="empty" style="margin-top:20px">${all.length ? `No ${esc(f.toLowerCase())} in this issue. Choose another genre.` : "No pieces are published in this issue yet."}</div>`;
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-genre]"); if (c) { S.genre = c.dataset.genre; drawPieces(); return; }
+  const r = e.target.closest("[data-read]"); if (r) openPiece(r.dataset.read);
+});
+async function openPiece(id) {
+  const p = (S.pieces || []).find(x => x.id === id); if (!p) return;
+  openDlg(`${X}<div class="${gk(p.genre)}"><span class="pill" style="color:var(--gc);border-color:var(--gc)">${esc(p.genre)}</span><h2 style="margin-top:12px">${esc(p.title)}</h2><p class="hint">by ${esc(p.author_name)}</p>
+    ${p.body ? `<div class="reading">${esc(p.body)}</div>` : ""}
+    ${safeUrl(p.gdoc_url) ? `<a class="btn alt" href="${esc(safeUrl(p.gdoc_url))}" target="_blank" rel="noopener">Read the full piece in Google Docs</a>` : ""}
+    <section style="margin-top:28px"><h3>Reader comments</h3><div id="comments"><p class="hint">Loading comments…</p></div><div id="comment-form"></div></section></div>`);
+  loadComments(p);
+}
+async function loadComments(p) {
+  try {
+    const rows = await q(sb.from("comments").select("id,display_name,body,status,created_at,user_id").eq("submission_id", p.id).order("created_at", { ascending: true }));
+    const mine = S.session ? S.session.user.id : null;
+    const visible = rows.filter(c => c.status === "Approved" || c.user_id === mine);
+    $("#comments").innerHTML = visible.length ? visible.map(c => `<div class="comment"><span class="who">${esc(c.display_name)}</span> <span class="hint small">${esc(fmtDate(c.created_at))}</span>${c.status !== "Approved" ? ` <span class="pill ${sk(c.status)}">${c.status === "Pending" ? "Awaiting moderation · only you can see this" : "Not approved"}</span>` : ""}<p style="margin:4px 0 0">${esc(c.body)}</p></div>`).join("") : `<p class="hint">No comments yet.</p>`;
+    $("#comment-form").innerHTML = signedIn() ? `<form class="f" id="cform" novalidate><label for="cbody">Leave a short comment</label><textarea id="cbody" name="body" maxlength="500" style="min-height:90px" placeholder="What stayed with you?"></textarea><div class="wc" id="cwc">0 / 500 characters</div><div class="err" data-err="body"></div><button class="btn" type="submit">Post comment</button><p class="hint small" style="margin-top:8px">Comments appear after the editor approves them.</p></form>`
+      : `<p class="hint" style="margin-top:12px"><a href="#/signin">Sign in</a> to leave a comment.</p>`;
+    const f = $("#cform"); if (!f) return;
+    f.body.addEventListener("input", () => $("#cwc").textContent = `${f.body.value.length} / 500 characters`);
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault(); const body = f.body.value.trim();
+      if (!fieldErr(f, "body", body.length < 2 ? "Write at least 2 characters." : "")) return;
+      const b = f.querySelector("button[type=submit]"); busy(b, true, "Posting…");
+      try { await rpc("add_comment", { p_submission: p.id, p_body: body }); toast("Comment sent. It will appear once the editor approves it."); loadComments(p); }
+      catch (e) { fieldErr(f, "body", errMsg(e)); busy(b, false); }
+    });
+  } catch (e) { $("#comments").innerHTML = `<p class="err">${esc(errMsg(e))}</p>`; }
+}
+
+/* ================== GUIDELINES (US01) ================== */
+async function viewGuidelines(app) {
+  const g = await q(sb.from("guidelines").select("section,rule,sort").order("sort", { ascending: true }));
+  app.innerHTML = `<h2>Submission guidelines</h2><p class="lede">Read these before you submit. Every piece is reviewed anonymously by two reviewers on originality, language, structure and impact.</p>
+  <div class="guide-list" style="margin-top:12px">${g.map(x => `<div class="guide-item"><h3>${esc(x.section)}</h3><p>${esc(x.rule)}</p></div>`).join("")}
+  <div class="guide-item"><h3>How review works</h3><p>The faculty editor assigns two reviewers. Reviewers never see your name. Each scores four criteria from 1 to 5; the editor then accepts, asks for a revision or declines, with a short note to you.</p></div></div>
+  ${role() === "student" ? `<a class="btn" href="#/submit">Submit a piece</a>` : ""}`;
+}
+async function guidelinesDialog() {
+  const g = await q(sb.from("guidelines").select("section,rule,sort").order("sort", { ascending: true }));
+  openDlg(`${X}<h2 style="margin-top:0">Submission guidelines</h2>${g.map(x => `<h3 style="margin-top:18px;font-size:18px">${esc(x.section)}</h3><p>${esc(x.rule)}</p>`).join("")}<button class="btn" type="button" data-close>Close</button>`);
+}
+
+/* ================== AUTH ================== */
+async function viewAuth(app) {
+  const m = S.authMode;
+  const title = m === "signup" ? "Create your account" : m === "reset" ? "Reset your password" : "Welcome back";
+  app.innerHTML = `<section class="auth"><div class="auth-form"><div>
+    ${m !== "reset" ? `<div class="seg" role="group" aria-label="Sign in or create account"><button type="button" data-mode="signin" aria-pressed="${m === "signin"}">Sign in</button><button type="button" data-mode="signup" aria-pressed="${m === "signup"}">Create account</button></div>` : ""}
+    <h2 style="margin-top:0">${title}</h2>
+    <form class="f" id="authf" novalidate>
+      ${m === "signup" ? `<label for="a-name">Full name</label><input id="a-name" name="name" autocomplete="name"><div class="err" data-err="name"></div>
+      <label for="a-role">I am joining as</label><select id="a-role" name="role"><option value="">Choose a role</option><option value="student">Student writer: submit my work</option><option value="reviewer">Reviewer: score assigned pieces</option><option value="tester">Scrum team tester</option></select><div class="err" data-err="role"></div>` : ""}
+      <label for="a-email">Email</label><input id="a-email" name="email" type="email" autocomplete="email"><div class="err" data-err="email"></div>
+      ${m !== "reset" ? `<label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="${m === "signup" ? "new-password" : "current-password"}"><div class="err" data-err="password"></div>` : ""}
+      <div class="form-err" id="a-err" role="alert"></div>
+      <button class="btn" type="submit">${m === "signup" ? "Create account" : m === "reset" ? "Email me a reset link" : "Sign in"}</button>
+    </form>
+    <p style="margin-top:16px">${m === "signin" ? `<button class="linkbtn" type="button" data-mode="reset">Forgot your password?</button>` : m === "reset" ? `<button class="linkbtn" type="button" data-mode="signin">Back to sign in</button>` : ""}</p>
+    ${m === "signup" ? `<p class="hint small">Faculty editors: create an account, then enter your editor code on the Account page.</p>` : ""}
+  </div></div>
+  <aside class="auth-art" aria-hidden="true"><div class="word">Ink<span class="well">well</span></div><p>Write it, send it, and let two careful readers tell you what they found.</p></aside></section>`;
+  const f = $("#authf");
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); $("#a-err").textContent = "";
+    const email = f.email.value.trim(), pw = f.password?.value || "";
+    let ok = fieldErr(f, "email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "Enter a valid email address.");
+    if (m !== "reset") ok = fieldErr(f, "password", pw.length >= 6 ? "" : "Use at least 6 characters.") && ok;
+    if (m === "signup") { ok = fieldErr(f, "name", f.name.value.trim() ? "" : "Enter your name.") && ok; ok = fieldErr(f, "role", f.role.value ? "" : "Choose a role.") && ok; }
+    if (!ok) return;
+    const b = f.querySelector("button[type=submit]"); busy(b, true, "Please wait…");
+    try {
+      if (m === "signin") {
+        const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error;
+        toast("Signed in."); // onAuthStateChange re-renders
+      } else if (m === "signup") {
+        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: f.name.value.trim(), role: f.role.value }, emailRedirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+        if (!data.session) { $("#app").querySelector(".auth-form>div").innerHTML = `<h2>Check your email</h2><p class="lede">We sent a confirmation link to <b>${esc(email)}</b>. Open it to activate your account, then sign in.</p><button class="btn" type="button" data-mode="signin">Back to sign in</button>`; return; }
+        toast("Account created. Welcome to Inkwell.");
+      } else {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
+        $("#app").querySelector(".auth-form>div").innerHTML = `<h2>Check your email</h2><p class="lede">If an account exists for <b>${esc(email)}</b>, a reset link is on its way.</p><button class="btn" type="button" data-mode="signin">Back to sign in</button>`;
+      }
+    } catch (e) { $("#a-err").textContent = errMsg(e); busy(b, false); }
+  });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) { S.authMode = b.dataset.mode; render(); } });
+function viewSetPassword() {
+  $("#app").innerHTML = `<h2>Choose a new password</h2><form class="f panel" id="pwf" novalidate><label for="np">New password</label><input id="np" name="pw" type="password" autocomplete="new-password"><div class="err" data-err="pw"></div><button class="btn" type="submit">Save password</button></form>`;
+  $("#pwf").addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target; if (!fieldErr(f, "pw", f.pw.value.length >= 6 ? "" : "Use at least 6 characters.")) return;
+    try { const { error } = await sb.auth.updateUser({ password: f.pw.value }); if (error) throw error; S.recovering = false; toast("Password saved."); location.hash = "#/"; render(); }
+    catch (e) { fieldErr(f, "pw", errMsg(e)); }
+  });
+}
+document.addEventListener("click", async e => {
+  if (!e.target.closest('[data-act="signout"]')) return;
+  await sb.auth.signOut(); toast("Signed out."); location.hash = "#/";
+});
+
+/* ================== ACCOUNT ================== */
+async function viewAccount(app) {
+  const p = S.profile;
+  app.innerHTML = `<h2>Your account</h2><div class="panel" style="max-width:720px">
+    <p class="meta"><span>${esc(p.email)}</span><span class="pill">${esc(ROLE_LABEL[p.role] || p.role)}</span></p>
+    <form class="f" id="namef" novalidate><label for="nm">Display name</label><input id="nm" name="name" value="${esc(p.full_name)}" maxlength="80"><div class="err" data-err="name"></div><button class="btn" type="submit">Save name</button></form></div>
+    ${p.role !== "editor" ? `<div class="panel" style="max-width:720px"><h3>Faculty editor access</h3><p class="hint">If you are the faculty editor, enter the editor code you were given. This switches your account to the editor role.</p>
+    <form class="f" id="codef" novalidate><label for="ec">Editor code</label><input id="ec" name="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"><div class="err" data-err="code"></div><button class="btn alt" type="submit">Become editor</button></form></div>` : ""}`;
+  $("#namef").addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target, v = f.name.value.trim(); if (!fieldErr(f, "name", v ? "" : "Enter a name.")) return;
+    try { S.profile = await rpc("update_my_name", { p_name: v }); renderChrome(); toast("Name saved."); } catch (e) { fieldErr(f, "name", errMsg(e)); }
+  });
+  $("#codef")?.addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target; if (!fieldErr(f, "code", f.code.value.trim() ? "" : "Enter the code.")) return;
+    try { S.profile = await rpc("claim_editor", { p_code: f.code.value.trim() }); toast("You are now the faculty editor."); location.hash = "#/desk"; } catch (e) { fieldErr(f, "code", errMsg(e)); }
+  });
+}
+
+/* ================== SUBMIT (US02, US13, US01) ================== */
+async function viewSubmit(app) {
+  await loadIssues();
+  const i = S.issue, st = issueState(i);
+  if (st.key !== "open") {
+    app.innerHTML = `${issueHero(i)}<div class="panel" style="margin-top:24px;max-width:720px"><h3>The submission form is closed</h3><p>${i ? (st.key === "soon" ? `Submissions for ${esc(i.title)} open on ${esc(fmtDate(i.opens_at))}.` : `The deadline for ${esc(i.title)} was ${esc(fmtDateTime(i.deadline))}.`) : "There is no open issue right now."} You can still follow your earlier pieces in <a href="#/mine">My submissions</a>.</p></div>`;
+    return;
+  }
+  app.innerHTML = `<div class="row" style="align-items:baseline;gap:12px"><h2>Submit a piece</h2><button type="button" class="linkbtn" id="gl-open">Read the guidelines</button></div>
+  <p class="lede">For <b>${esc(i.title)}</b>, theme “${esc(i.theme)}”. Deadline ${esc(fmtDateTime(i.deadline))}.</p>
+  <form class="f panel" id="subf" novalidate>
+    <label for="s-title">Title</label><input id="s-title" name="title" maxlength="200"><div class="err" data-err="title"></div>
+    <label for="s-genre">Genre</label><select id="s-genre" name="genre"><option value="">Choose a genre</option>${GENRES.map(g => `<option>${g}</option>`).join("")}</select><div class="err" data-err="genre"></div>
+    <label for="s-link">Google Docs link</label><input id="s-link" name="link" type="url" inputmode="url" placeholder="https://docs.google.com/document/d/…"><p class="hint small" style="margin:4px 0 0">Set sharing to “Anyone with the link can view”, and leave your name out of the document.</p><div class="err" data-err="link"></div>
+    <label for="s-body">Text for the magazine page <span class="opt">(optional)</span></label><textarea id="s-body" name="body" placeholder="Paste your piece here if you'd like it shown in full when published."></textarea><div class="wc" id="s-wc"></div><div class="err" data-err="body"></div>
+    <label class="check"><input type="checkbox" name="orig"> <span>This is my own original work and hasn't been published elsewhere. I understand plagiarised work will be declined.</span></label><div class="err" data-err="orig"></div>
+    <div class="form-err" id="s-err" role="alert"></div>
+    <button class="btn" type="submit">Send for review</button>
+  </form>`;
+  $("#gl-open").addEventListener("click", guidelinesDialog);
+  const f = $("#subf");
+  const limit = () => {
+    const g = f.genre.value, t = f.body.value, lines = t.split(/\r?\n/).filter(x => x.trim()).length, w = words(t);
+    const over = g === "Poetry" ? lines > 40 : w > 2000;
+    $("#s-wc").textContent = g === "Poetry" ? `${lines} / 40 lines` : `${w} / 2,000 words`;
+    $("#s-wc").classList.toggle("over", over); return over;
+  };
+  f.body.addEventListener("input", limit); f.genre.addEventListener("change", limit); limit();
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); $("#s-err").textContent = "";
+    const v = { title: f.title.value.trim(), genre: f.genre.value, link: f.link.value.trim(), body: f.body.value };
+    let ok = fieldErr(f, "title", v.title ? "" : "Enter a title.");
+    ok = fieldErr(f, "genre", v.genre ? "" : "Choose a genre.") && ok;
+    ok = fieldErr(f, "link", !v.link ? "Add the Google Docs link to your piece." : isGdoc(v.link) ? "" : "Use a Google Docs link that starts with https://docs.google.com/document/") && ok;
+    ok = fieldErr(f, "body", limit() ? (v.genre === "Poetry" ? "Poetry is limited to 40 lines." : "Prose is limited to 2,000 words.") : "") && ok;
+    ok = fieldErr(f, "orig", f.orig.checked ? "" : "Confirm that the work is your own.") && ok;
+    if (!ok) { f.querySelector('[aria-invalid="true"]')?.focus(); return; }
+    const b = f.querySelector("button[type=submit]"); busy(b, true, "Sending…");
+    try {
+      const r = await rpc("submit_piece", { p_title: v.title, p_genre: v.genre, p_gdoc_url: v.link, p_body: v.body });
+      toast(`Sent. ${r.ref} is now Received.`); location.hash = "#/mine";
+    } catch (e) { $("#s-err").textContent = errMsg(e); busy(b, false); }
+  });
+}
+
+/* ================== MY SUBMISSIONS (US03, US08) ================== */
+async function viewMine(app) {
+  const rows = await q(sb.from("submissions").select("id,ref,title,genre,gdoc_url,status,created_at,decision_note,decided_at,published,issue_id").order("created_at", { ascending: false }));
+  await loadIssues();
+  const iname = id => S.issues.find(i => i.id === id)?.title || "";
+  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>My submissions</h2><p class="lede">Only you can see this list.</p></div>${issueState(S.issue).key === "open" ? `<a class="btn" href="#/submit">Submit a piece</a>` : ""}</div>
+  ${rows.length ? `<div class="stack" style="margin-top:12px">${rows.map(s => `<article class="panel ${gk(s.genre)}" style="border-top:4px solid var(--gc)">
+    <div class="row" style="justify-content:space-between"><span class="meta"><span>${esc(s.ref)}</span><span>${esc(s.genre)}</span><span>Sent ${esc(fmtDate(s.created_at))}</span>${iname(s.issue_id) ? `<span>${esc(iname(s.issue_id))}</span>` : ""}</span><span class="pill ${sk(s.status)}">${esc(s.status)}${s.published ? " · Published" : ""}</span></div>
+    <h3 style="margin-top:8px">${esc(s.title)}</h3><p class="hint" style="margin:0">${esc(STATUS_HELP[s.status] || "")}</p>
+    ${s.decision_note ? `<div class="note"><b>Decision: ${esc(s.status)}${s.decided_at ? " · " + esc(fmtDate(s.decided_at)) : ""}</b>${esc(s.decision_note)}</div>` : ""}
+    ${safeUrl(s.gdoc_url) ? `<a class="linkbtn" style="display:inline-block;margin-top:10px" href="${esc(safeUrl(s.gdoc_url))}" target="_blank" rel="noopener">Open my Google Doc</a>` : ""}
+  </article>`).join("")}</div>` : `<div class="empty" style="margin-top:16px">You haven't submitted anything yet. <a href="#/submit">Submit your first piece</a>.</div>`}`;
+}
+
+/* ================== REVIEWER QUEUE (US04, US05, US09) ================== */
+const CRIT = [["originality", "Originality", "Fresh idea, voice or angle"], ["language", "Language", "Word choice, grammar, clarity"], ["structure", "Structure", "Shape, pacing and coherence"], ["impact", "Impact", "How strongly it stays with you"]];
+async function viewQueue(app) {
+  const rows = await rpc("my_queue");
+  S.queue = rows;
+  const open = rows.filter(r => r.status === "Under Review" && !r.reviewed), done = rows.filter(r => r.reviewed), closed = rows.filter(r => !r.reviewed && r.status !== "Under Review");
+  const card = r => `<article class="panel ${gk(r.genre)}" style="border-top:4px solid var(--gc)"><div class="row" style="justify-content:space-between"><span class="meta"><span>${esc(r.ref)}</span><span>${esc(r.genre)}</span><span>Sent ${esc(fmtDate(r.submitted_at))}</span></span>${r.reviewed ? `<span class="pill st-Accepted">Reviewed</span>` : `<span class="pill ${sk(r.status)}">${esc(r.status)}</span>`}</div>
+    <h3 style="margin-top:8px">${esc(r.title)}</h3>
+    ${r.reviewed ? `<p class="small hint">Your scores: Originality ${r.originality} · Language ${r.language} · Structure ${r.structure} · Impact ${r.impact} → average ${((r.originality + r.language + r.structure + r.impact) / 4).toFixed(2)}</p>` : r.status === "Under Review" ? `<button class="btn sm" type="button" data-review="${r.submission_id}" style="margin-top:8px">Read and score</button>` : `<p class="small hint">This piece is closed for review.</p>`}</article>`;
+  app.innerHTML = `<h2>My review queue</h2><p class="lede">Only pieces assigned to you appear here. Author names are hidden so you can judge the writing on its own.</p>
+  <h3 style="margin-top:24px">To review (${open.length})</h3><div class="cols" style="margin-top:10px">${open.map(card).join("") || `<div class="empty">Nothing waiting. The editor will assign pieces to you here.</div>`}</div>
+  <h3 style="margin-top:28px">Reviewed by you (${done.length})</h3><div class="cols" style="margin-top:10px">${done.map(card).join("") || `<div class="empty">Your submitted reviews will appear here.</div>`}</div>
+  ${closed.length ? `<details style="margin-top:28px"><summary style="cursor:pointer;font:500 19px var(--serif)">Closed without your review (${closed.length})</summary><div class="cols" style="margin-top:10px">${closed.map(card).join("")}</div></details>` : ""}`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-review]"); if (!b) return;
+  const r = (S.queue || []).find(x => x.submission_id === b.dataset.review); if (!r) return;
+  openDlg(`${X}<span class="pill">${esc(r.genre)}</span><h2 style="margin-top:12px">${esc(r.title)}</h2><p class="hint">${esc(r.ref)} · Anonymous submission</p>
+  ${r.body ? `<div class="reading" style="font-size:17px">${esc(r.body)}</div>` : ""}
+  ${safeUrl(r.gdoc_url) ? `<a class="btn alt" href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Open the Google Doc</a>` : ""}
+  <form class="f" id="revf" novalidate style="margin-top:10px">
+    ${CRIT.map(([k, l, d]) => `<fieldset style="border:0;padding:0;margin:18px 0 0"><legend class="lbl" style="margin:0 0 8px">${l}<span class="crit-desc">${d}</span></legend><div class="score">${[1, 2, 3, 4, 5].map(n => `<input type="radio" id="${k}${n}" name="${k}" value="${n}"><label for="${k}${n}" aria-label="${l} ${n} of 5">${n}</label>`).join("")}</div><div class="err" data-err="${k}"></div></fieldset>`).join("")}
+    <p class="hint small" style="margin-top:12px">1 = weak, 5 = excellent. Every criterion needs a whole-number score from 1 to 5.</p>
+    <label for="rc">Comment for the editor <span class="opt">(optional)</span></label><textarea id="rc" name="comment" maxlength="2000" style="min-height:90px"></textarea>
+    <div class="form-err" id="r-err" role="alert"></div>
+    <button class="btn" type="submit">Submit scores</button> <button class="btn alt" type="button" data-close>Cancel</button>
+  </form>`);
+  $("#revf").addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target; let ok = true; const v = {};
+    CRIT.forEach(([k]) => { const val = Number(f.elements[k].value); v[k] = val; const box = f.querySelector(`[data-err="${k}"]`); box.textContent = (val >= 1 && val <= 5) ? "" : "Choose a score from 1 to 5."; if (!(val >= 1 && val <= 5)) ok = false; });
+    if (!ok) { $("#r-err").textContent = "Score all four criteria before submitting."; return; }
+    const btn = f.querySelector("button[type=submit]"); busy(btn, true, "Submitting…");
+    try { await rpc("submit_review", { p_submission: r.submission_id, p_originality: v.originality, p_language: v.language, p_structure: v.structure, p_impact: v.impact, p_comment: f.comment.value.trim() }); closeDlg(); toast("Scores submitted."); render(); }
+    catch (e2) { $("#r-err").textContent = errMsg(e2); busy(btn, false); }
+  });
+});
+
+/* ================== EDITOR DESK (US04, US05, US07, US08, US09, US10, US11, US13, US14, US15, US12) ================== */
+const DESK_TABS = [["new", "New submissions"], ["review", "In review"], ["dash", "Decisions dashboard"], ["publish", "Publication"], ["comments", "Comments"], ["issues", "Issues & deadlines"], ["print", "Print export"], ["feedback", "User testing feedback"]];
+async function viewDesk(app) {
+  const [rows, reviewers, comments] = await Promise.all([
+    rpc("editor_dashboard"),
+    q(sb.from("profiles").select("id,full_name,email").eq("role", "reviewer").order("full_name", { ascending: true })),
+    q(sb.from("comments").select("id,submission_id,display_name,body,status,created_at").order("created_at", { ascending: false }))
+  ]);
+  await loadIssues();
+  S.desk = { rows, reviewers, comments };
+  const counts = { new: rows.filter(r => r.status === "Received").length, review: rows.filter(r => r.status === "Under Review").length, dash: rows.filter(r => r.status === "Reviewed").length, comments: comments.filter(c => c.status === "Pending").length };
+  app.innerHTML = `<h2>Editor desk</h2><p class="lede">Assign reviewers, compare scores, decide, and publish the issue. You can see author names here; reviewers can't.</p>
+  <div class="tabs" role="tablist">${DESK_TABS.map(([k, l]) => `<button type="button" role="tab" data-desk="${k}" aria-selected="${S.deskTab === k}">${l}${counts[k] ? `<span class="count">${counts[k]}</span>` : ""}</button>`).join("")}</div><div id="desk"></div>`;
+  drawDesk();
+}
+document.addEventListener("click", e => { const t = e.target.closest("[data-desk]"); if (t) { S.deskTab = t.dataset.desk; $$("[data-desk]").forEach(b => b.setAttribute("aria-selected", String(b === t))); drawDesk(); } });
+const avgCell = r => r.avg_score != null ? `<b>${Number(r.avg_score).toFixed(2)}</b>` : `<span class="hint">${r.review_count}/2 reviews</span>`;
+function drawDesk() {
+  const { rows, reviewers, comments } = S.desk, box = $("#desk"), t = S.deskTab;
+  if (t === "new") {
+    const list = rows.filter(r => r.status === "Received");
+    box.innerHTML = list.length ? `<div class="stack">${list.map(r => `<article class="panel"><div class="row" style="justify-content:space-between"><span class="meta"><span>${esc(r.ref)}</span><span>${esc(r.genre)}</span><span>Sent ${esc(fmtDate(r.created_at))}</span></span><span class="pill">Received</span></div>
+      <h3 style="margin-top:8px">${esc(r.title)}</h3><p class="hint">by ${esc(r.author_name)} (${esc(r.author_email || "")})${safeUrl(r.gdoc_url) ? ` · <a href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Google Doc</a>` : ""}</p>
+      <form class="assign" data-id="${r.id}" novalidate><div class="row"><div class="grow"><label for="r1-${r.id}">Reviewer 1</label><select id="r1-${r.id}" name="r1"><option value="">Choose reviewer</option>${reviewers.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join("")}</select></div>
+      <div class="grow"><label for="r2-${r.id}">Reviewer 2</label><select id="r2-${r.id}" name="r2"><option value="">Choose reviewer</option>${reviewers.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join("")}</select></div></div>
+      <div class="form-err" role="alert"></div><button class="btn sm" type="submit" style="margin-top:12px">Assign two reviewers</button></form></article>`).join("")}</div>`
+      : `<div class="empty">No new submissions waiting for reviewers.</div>`;
+    if (reviewers.length < 2) box.insertAdjacentHTML("afterbegin", `<div class="note" style="margin:0 0 14px"><b>You need at least two reviewer accounts</b>Ask reviewers to create an account and choose the Reviewer role.</div>`);
+  }
+  if (t === "review") {
+    const list = rows.filter(r => r.status === "Under Review");
+    box.innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>Ref</th><th>Title</th><th>Author</th><th>Genre</th><th>Reviewers</th><th>Progress</th></tr></thead><tbody>${list.map(r => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(r.author_name)}</td><td>${esc(r.genre)}</td><td>${esc(r.reviewer_names || "")}</td><td>${r.review_count} of 2 reviews</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No pieces are under review.</div>`;
+  }
+  if (t === "dash") {
+    const list = rows.filter(r => r.review_count >= 2).sort((a, b) => (b.avg_score ?? -1) - (a.avg_score ?? -1));
+    box.innerHTML = `<p class="hint">Pieces with both reviews in, highest average first. Average = (originality + language + structure + impact) ÷ 4, averaged across both reviewers. Select a piece to record a decision.</p>
+    ${list.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>#</th><th>Ref</th><th>Title</th><th>Author</th><th>Genre</th><th class="num">Average</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Struct.</th><th class="num">Impact</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(r.author_name)}</td><td>${esc(r.genre)}</td><td class="num">${avgCell(r)}</td><td class="num">${Number(r.avg_originality).toFixed(1)}</td><td class="num">${Number(r.avg_language).toFixed(1)}</td><td class="num">${Number(r.avg_structure).toFixed(1)}</td><td class="num">${Number(r.avg_impact).toFixed(1)}</td><td><span class="pill ${sk(r.status)}">${esc(r.status)}</span></td><td><button class="btn sm ${r.status === "Reviewed" ? "" : "alt"}" type="button" data-decide="${r.id}">${r.status === "Reviewed" ? "Decide" : "View"}</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty" style="margin-top:10px">No piece has two reviews yet.</div>`}
+    <h3 style="margin-top:28px">Not yet scored by both reviewers</h3>
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>Ref</th><th>Title</th><th>Status</th><th>Reviews</th></tr></thead><tbody>${rows.filter(r => r.review_count < 2).map(r => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td><span class="pill ${sk(r.status)}">${esc(r.status)}</span></td><td>${r.review_count} of 2</td></tr>`).join("") || `<tr><td colspan="4" class="hint">None</td></tr>`}</tbody></table></div>`;
+  }
+  if (t === "publish") {
+    const iss = S.issues, sel = S.pubIssue || S.issue?.id || iss[0]?.id;
+    const list = rows.filter(r => r.status === "Accepted" && (r.issue_title === iss.find(i => i.id === sel)?.title));
+    const ready = list.filter(r => !r.published).length;
+    box.innerHTML = `<div class="row"><label for="pub-issue" style="margin:0">Issue</label><select id="pub-issue" style="max-width:320px">${iss.map(i => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${esc(i.title)}</option>`).join("")}</select>
+      <button class="btn sm" type="button" id="pub-all" ${ready ? "" : "disabled"}>Publish all ${ready} accepted</button></div>
+      <p class="hint" style="margin-top:10px">Only Accepted pieces can be published. The number sets the order on the magazine page and in the print export.</p>
+      ${list.length ? `<div class="tw"><table><thead><tr><th>Order</th><th>Ref</th><th>Title</th><th>Author</th><th>Genre</th><th>On magazine page</th><th></th></tr></thead><tbody>${list.sort((a, b) => (a.publish_order ?? 999) - (b.publish_order ?? 999)).map(r => `<tr><td><input type="number" min="1" value="${r.publish_order ?? ""}" style="width:76px" data-order="${r.id}" aria-label="Order for ${esc(r.title)}"></td><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(r.author_name)}</td><td>${esc(r.genre)}</td><td>${r.published ? `<span class="pill st-Published">Published</span>` : `<span class="pill">Not published</span>`}</td><td>${r.published ? `<button class="btn sm danger" type="button" data-pub="${r.id}" data-on="0">Unpublish</button>` : `<button class="btn sm" type="button" data-pub="${r.id}" data-on="1">Publish</button>`}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No accepted pieces in this issue yet.</div>`}`;
+    $("#pub-issue").addEventListener("change", e => { S.pubIssue = e.target.value; drawDesk(); });
+    $("#pub-all").addEventListener("click", async () => { try { const n = await rpc("publish_issue", { p_issue: sel }); toast(`Published ${n} piece${n === 1 ? "" : "s"}.`); render(); } catch (e) { toast(errMsg(e), true); } });
+  }
+  if (t === "comments") {
+    const title = id => rows.find(r => r.id === id)?.title || "Piece";
+    box.innerHTML = comments.length ? `<div class="stack">${comments.map(c => `<article class="panel"><div class="row" style="justify-content:space-between"><span class="meta"><span>On “${esc(title(c.submission_id))}”</span><span>${esc(c.display_name)}</span><span>${esc(fmtDateTime(c.created_at))}</span></span><span class="pill ${sk(c.status)}">${esc(c.status)}</span></div>
+      <p style="margin:10px 0 0;font:400 17px/1.6 var(--serif)">${esc(c.body)}</p><div class="row" style="margin-top:12px">${c.status !== "Approved" ? `<button class="btn sm" type="button" data-mod="${c.id}" data-s="Approved">Approve</button>` : ""}${c.status !== "Rejected" ? `<button class="btn sm alt" type="button" data-mod="${c.id}" data-s="Rejected">${c.status === "Approved" ? "Remove from page" : "Reject"}</button>` : ""}</div></article>`).join("")}</div>` : `<div class="empty">No reader comments yet.</div>`;
+  }
+  if (t === "issues") drawIssues(box);
+  if (t === "print") drawPrint(box);
+  if (t === "feedback") drawFeedback(box);
+}
+document.addEventListener("submit", async e => {
+  const f = e.target.closest("form.assign"); if (!f) return; e.preventDefault();
+  const err = f.querySelector(".form-err"), r1 = f.r1.value, r2 = f.r2.value;
+  err.textContent = !r1 || !r2 ? "Choose two reviewers." : r1 === r2 ? "Choose two different reviewers." : "";
+  if (err.textContent) return;
+  const b = f.querySelector("button"); busy(b, true, "Assigning…");
+  try { await rpc("assign_reviewers", { p_submission: f.dataset.id, p_reviewer1: r1, p_reviewer2: r2 }); toast("Reviewers assigned. Status is now Under Review."); render(); }
+  catch (e2) { err.textContent = errMsg(e2); busy(b, false); }
+});
+document.addEventListener("click", async e => {
+  const d = e.target.closest("[data-decide]");
+  if (d) {
+    const r = S.desk.rows.find(x => x.id === d.dataset.decide); if (!r) return;
+    const canDecide = !r.published;
+    openDlg(`${X}<span class="pill ${sk(r.status)}">${esc(r.status)}</span><h2 style="margin-top:12px">${esc(r.title)}</h2>
+      <p class="hint">${esc(r.ref)} · ${esc(r.genre)} · by ${esc(r.author_name)}${safeUrl(r.gdoc_url) ? ` · <a href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Google Doc</a>` : ""}</p>
+      <div class="tw" style="margin-top:14px"><table><thead><tr><th>Reviewer</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Struct.</th><th class="num">Impact</th><th class="num">Average</th></tr></thead><tbody>
+      ${(r.reviews || []).map(v => `<tr><td>${esc(v.reviewer)}</td><td class="num">${v.originality}</td><td class="num">${v.language}</td><td class="num">${v.structure}</td><td class="num">${v.impact}</td><td class="num">${Number(v.average).toFixed(2)}</td></tr>`).join("")}
+      <tr><th>Overall</th><th class="num">${Number(r.avg_originality).toFixed(1)}</th><th class="num">${Number(r.avg_language).toFixed(1)}</th><th class="num">${Number(r.avg_structure).toFixed(1)}</th><th class="num">${Number(r.avg_impact).toFixed(1)}</th><th class="num">${r.avg_score != null ? Number(r.avg_score).toFixed(2) : "—"}</th></tr></tbody></table></div>
+      ${(r.reviews || []).filter(v => v.comment).map(v => `<div class="note"><b>${esc(v.reviewer)}</b>${esc(v.comment)}</div>`).join("")}
+      ${canDecide ? `<form class="f" id="decf" novalidate><label for="dec">Decision</label><select id="dec" name="dec"><option value="">Choose a decision</option>${["Accepted", "Revise", "Declined"].map(x => `<option ${r.status === x ? "selected" : ""}>${x}</option>`).join("")}</select><div class="err" data-err="dec"></div>
+      <label for="dnote">Note to the writer</label><textarea id="dnote" name="note" style="min-height:110px" placeholder="Thank the writer, say what worked, and what to improve.">${esc(r.decision_note || "")}</textarea><div class="wc" id="dwc"></div><div class="err" data-err="note"></div>
+      <p class="hint small">Keep it respectful, specific and under 100 words. The writer sees this note with the decision.</p>
+      <div class="form-err" id="d-err" role="alert"></div><button class="btn" type="submit">Save decision</button></form>` : `<div class="note"><b>Published</b>Unpublish this piece on the Publication tab before changing its decision.</div>`}`);
+    const f = $("#decf"); if (!f) return;
+    const wc = () => { const n = words(f.note.value); $("#dwc").textContent = `${n} / 99 words`; $("#dwc").classList.toggle("over", n >= 100); return n; }; wc();
+    f.note.addEventListener("input", wc);
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault(); const n = wc();
+      let ok = fieldErr(f, "dec", f.dec.value ? "" : "Choose Accepted, Revise or Declined.");
+      ok = fieldErr(f, "note", !f.note.value.trim() ? "Write a short note to the writer." : n >= 100 ? `Shorten the note to under 100 words (now ${n}).` : "") && ok;
+      if (!ok) return;
+      const b = f.querySelector("button[type=submit]"); busy(b, true);
+      try { await rpc("record_decision", { p_submission: r.id, p_decision: f.dec.value, p_note: f.note.value.trim() }); closeDlg(); toast(`Decision saved: ${f.dec.value}.`); render(); }
+      catch (e2) { $("#d-err").textContent = errMsg(e2); busy(b, false); }
+    });
+    return;
+  }
+  const p = e.target.closest("[data-pub]");
+  if (p) {
+    const order = $(`[data-order="${p.dataset.pub}"]`)?.value;
+    try { await rpc("set_publication", { p_submission: p.dataset.pub, p_published: p.dataset.on === "1", p_order: order ? Number(order) : null }); toast(p.dataset.on === "1" ? "Published to the magazine page." : "Unpublished."); render(); } catch (e2) { toast(errMsg(e2), true); }
+    return;
+  }
+  const m = e.target.closest("[data-mod]");
+  if (m) { try { await rpc("moderate_comment", { p_comment: m.dataset.mod, p_status: m.dataset.s }); toast(m.dataset.s === "Approved" ? "Comment approved. It now shows on the piece." : "Comment hidden."); render(); } catch (e2) { toast(errMsg(e2), true); } }
+});
+document.addEventListener("change", async e => {
+  const o = e.target.closest("[data-order]"); if (!o) return;
+  const r = S.desk.rows.find(x => x.id === o.dataset.order); if (!r || !r.published || !o.value) return;
+  try { await rpc("set_publication", { p_submission: r.id, p_published: true, p_order: Number(o.value) }); r.publish_order = Number(o.value); toast("Order saved."); } catch (e2) { toast(errMsg(e2), true); }
+});
+
+/* Issues & deadlines (US13, US11) */
+function drawIssues(box) {
+  const ed = S.issues.find(i => i.id === S.editIssue) || null;
+  const dl = ed ? new Date(ed.deadline) : null;
+  const local = d => d ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  box.innerHTML = `<div class="cols" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start">
+  <form class="f panel" id="issf" novalidate><h3>${ed ? "Edit issue" : "Announce a new issue"}</h3>
+    <label for="i-title">Issue title</label><input id="i-title" name="title" value="${esc(ed?.title || "")}" placeholder="Inkwell Issue 2"><div class="err" data-err="title"></div>
+    <label for="i-theme">Theme</label><input id="i-theme" name="theme" value="${esc(ed?.theme || "")}"><div class="err" data-err="theme"></div>
+    <label for="i-desc">Theme description <span class="opt">(optional)</span></label><textarea id="i-desc" name="desc" style="min-height:70px">${esc(ed?.theme_description || "")}</textarea>
+    <div class="row"><div class="grow"><label for="i-open">Opens <span class="opt">(optional)</span></label><input id="i-open" name="opens" type="date" value="${esc(ed?.opens_at || "")}"></div>
+    <div class="grow"><label for="i-dead">Submission deadline</label><input id="i-dead" name="deadline" type="datetime-local" value="${local(dl)}"><div class="err" data-err="deadline"></div></div>
+    <div class="grow"><label for="i-pub">Publication date <span class="opt">(optional)</span></label><input id="i-pub" name="pub" type="date" value="${esc(ed?.publication_date || "")}"></div></div>
+    <label for="i-note">Editorial note</label><textarea id="i-note" name="note" placeholder="Introduce the theme to readers.">${esc(ed?.editorial_note || "")}</textarea><div class="wc" id="iwc"></div><div class="err" data-err="note"></div>
+    <label class="check"><input type="checkbox" name="current" ${!ed || ed.is_current ? "checked" : ""}> <span>Make this the current issue (its theme and deadline show on the portal)</span></label>
+    <div class="form-err" id="i-err" role="alert"></div>
+    <button class="btn" type="submit">${ed ? "Save issue" : "Announce issue"}</button> ${ed ? `<button class="btn alt" type="button" id="i-new">New issue instead</button>` : ""}
+  </form>
+  <div><h3>All issues</h3><div class="stack" style="margin-top:10px">${S.issues.map(i => { const st = issueState(i); return `<div class="panel"><div class="row" style="justify-content:space-between"><b>${esc(i.title)}</b>${i.is_current ? `<span class="pill st-Accepted">Current</span>` : ""}</div><p class="hint small" style="margin:4px 0">Theme “${esc(i.theme)}” · Deadline ${esc(fmtDateTime(i.deadline))} · <span class="state ${st.key}" style="padding:1px 8px">${esc(st.label)}</span></p><button class="btn sm alt" type="button" data-edit-issue="${i.id}">Edit</button></div>` }).join("") || `<div class="empty">No issues yet.</div>`}</div></div></div>`;
+  const f = $("#issf"), wc = () => { const n = words(f.note.value); $("#iwc").textContent = `${n} / 149 words`; $("#iwc").classList.toggle("over", n >= 150); return n; }; wc();
+  f.note.addEventListener("input", wc);
+  $("#i-new")?.addEventListener("click", () => { S.editIssue = null; drawDesk(); });
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); $("#i-err").textContent = "";
+    let ok = fieldErr(f, "title", f.title.value.trim() ? "" : "Enter an issue title.");
+    ok = fieldErr(f, "theme", f.theme.value.trim() ? "" : "Enter a theme.") && ok;
+    ok = fieldErr(f, "deadline", f.deadline.value ? "" : "Set a submission deadline.") && ok;
+    ok = fieldErr(f, "note", wc() >= 150 ? "Keep the editorial note under 150 words." : "") && ok;
+    if (!ok) return;
+    const b = f.querySelector("button[type=submit]"); busy(b, true);
+    try {
+      await rpc("save_issue", { p_id: ed?.id || null, p_title: f.title.value.trim(), p_theme: f.theme.value.trim(), p_theme_description: f.desc.value.trim(), p_editorial_note: f.note.value.trim(), p_opens_at: f.opens.value || null, p_deadline: new Date(f.deadline.value).toISOString(), p_publication_date: f.pub.value || null, p_make_current: f.current.checked });
+      S.editIssue = null; toast(ed ? "Issue saved." : "Issue announced."); render();
+    } catch (e2) { $("#i-err").textContent = errMsg(e2); busy(b, false); }
+  });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-edit-issue]"); if (b) { S.editIssue = b.dataset.editIssue; drawDesk(); window.scrollTo({ top: 0, behavior: "smooth" }); } });
+
+/* Print export (US15) */
+function drawPrint(box) {
+  box.innerHTML = `<div class="panel" style="max-width:720px"><h3>Export an issue for print</h3><p class="hint">Builds an A4 print layout of the published pieces, in issue order: cover, editorial note, then one piece per page.</p>
+    <label for="pr-issue">Issue</label><select id="pr-issue">${S.issues.map(i => `<option value="${i.id}" ${i.is_current ? "selected" : ""}>${esc(i.title)}</option>`).join("")}</select>
+    <div class="row"><button class="btn" type="button" id="pr-open">Open print layout</button><button class="btn alt" type="button" id="pr-doc">Download Word document</button></div>
+    <div class="form-err" id="pr-err" role="alert"></div></div>`;
+  const build = async () => {
+    const i = S.issues.find(x => x.id === $("#pr-issue").value); const pieces = await rpc("get_magazine", { p_issue: i.id });
+    if (!pieces.length) throw new Error("This issue has no published pieces yet. Publish accepted pieces first.");
+    return { i, html: printHTML(i, pieces) };
+  };
+  $("#pr-open").addEventListener("click", async () => {
+    $("#pr-err").textContent = "";
+    const w = window.open("", "_blank");
+    try { const { html } = await build(); if (!w) throw new Error("Your browser blocked the new window. Allow pop-ups for this site and try again."); w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 600); }
+    catch (e) { if (w) w.close(); $("#pr-err").textContent = errMsg(e); }
+  });
+  $("#pr-doc").addEventListener("click", async () => {
+    $("#pr-err").textContent = "";
+    try { const { i, html } = await build(); const blob = new Blob(["﻿" + html], { type: "application/msword" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (i.title.replace(/[^\w\- ]+/g, "").trim() || "Inkwell issue") + ".doc"; document.body.appendChild(a); a.click(); a.remove(); toast("Word document downloaded."); }
+    catch (e) { $("#pr-err").textContent = errMsg(e); }
+  });
+}
+function printHTML(i, pieces) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(i.title)} · Inkwell</title><style>
+  @page{size:A4;margin:20mm 18mm}body{font-family:Georgia,'Times New Roman',serif;color:#181817;margin:0}
+  .cover{page-break-after:always;text-align:center;padding-top:60mm}.cover .k{font:12pt Arial,sans-serif;color:#A67B2B}.cover h1{font-size:44pt;margin:8mm 0 4mm;font-weight:normal}.cover .t{font-size:18pt}.cover .d{font:11pt Arial,sans-serif;color:#555;margin-top:20mm}
+  .ed{page-break-after:always}.ed h2,.toc h2{font-size:22pt;font-weight:normal;border-bottom:1px solid #181817;padding-bottom:3mm}.ed p{font-size:13pt;line-height:1.8}
+  .toc{page-break-after:always}.toc li{font-size:13pt;margin:3mm 0}
+  .piece{page-break-before:always}.piece .g{font:10pt Arial,sans-serif;color:#A67B2B}.piece h3{font-size:26pt;font-weight:normal;margin:3mm 0 2mm}.piece .by{font:11pt Arial,sans-serif;color:#555;margin-bottom:10mm}.piece .b{font-size:13pt;line-height:1.85;white-space:pre-wrap}.piece .l{font:9pt Arial,sans-serif;color:#555;margin-top:8mm}
+  </style></head><body>
+  <section class="cover"><div class="k">Inkwell · Campus Literary Journal</div><h1>${esc(i.title)}</h1><div class="t">${esc(i.theme)}</div><div class="d">${i.publication_date ? esc(fmtDate(i.publication_date)) : ""}</div></section>
+  ${i.editorial_note ? `<section class="ed"><h2>From the editor</h2><p>${esc(i.editorial_note)}</p></section>` : ""}
+  <section class="toc"><h2>Contents</h2><ol>${pieces.map(p => `<li>${esc(p.title)} <span style="color:#555">· ${esc(p.author_name)} · ${esc(p.genre)}</span></li>`).join("")}</ol></section>
+  ${pieces.map(p => `<section class="piece"><div class="g">${esc(p.genre)}</div><h3>${esc(p.title)}</h3><div class="by">by ${esc(p.author_name)}</div>${p.body ? `<div class="b">${esc(p.body)}</div>` : ""}${safeUrl(p.gdoc_url) ? `<div class="l">Full text: ${esc(p.gdoc_url)}</div>` : ""}</section>`).join("")}
+  </body></html>`;
+}
+
+/* User testing feedback admin (US12) */
+async function drawFeedback(box) {
+  box.innerHTML = `<p class="loading">Loading feedback…</p>`;
+  const [fb, backlog, settings] = await Promise.all([
+    q(sb.from("uat_feedback").select("*").order("created_at", { ascending: false })),
+    q(sb.from("backlog_items").select("*").order("created_at", { ascending: false })),
+    q(sb.from("app_settings").select("key,value"))
+  ]);
+  S.fb = fb; const form = settings.find(s => s.key === "uat_form_url")?.value || "";
+  const byRole = ["Writer", "Reviewer", "Editor", "Reader"].map(r => [r, fb.filter(x => x.role_tested === r)]);
+  box.innerHTML = `<div class="cols">${byRole.map(([r, l]) => `<div class="panel"><b>${r}</b><p class="hint small" style="margin:4px 0 0">${l.length} response${l.length === 1 ? "" : "s"}${l.length ? ` · average ease ${(l.reduce((a, x) => a + x.ease, 0) / l.length).toFixed(1)} / 5` : ""}</p></div>`).join("")}</div>
+  <div class="panel" style="margin-top:16px"><form class="f" id="gform" novalidate><h3>Google Form for testers</h3><p class="hint">Optional. If your team also collects feedback in a Google Form, paste its link and testers will see it on the User testing page.</p>
+    <label for="gf-url">Google Form link</label><input id="gf-url" name="url" type="url" value="${esc(form)}" placeholder="https://forms.gle/…"><div class="err" data-err="url"></div><button class="btn sm" type="submit" style="margin-top:12px">Save link</button></form></div>
+  <div class="row" style="justify-content:space-between;margin-top:24px"><h3>Feedback received (${fb.length})</h3><button class="btn sm alt" type="button" id="fb-csv" ${fb.length ? "" : "disabled"}>Download CSV</button></div>
+  ${fb.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>ID</th><th>Date</th><th>Role</th><th>Tester</th><th>Task</th><th>Result</th><th class="num">Ease</th><th>Comments</th><th>Suggestion</th><th>Backlog</th></tr></thead><tbody>${fb.map(x => `<tr><td>${esc(x.ref)}</td><td class="num">${esc(fmtDate(x.feedback_date))}</td><td>${esc(x.role_tested)}</td><td>${esc(x.tester_name)}</td><td>${esc(x.task)}</td><td><span class="pill ${sk(x.result)}">${esc(x.result)}</span></td><td class="num">${x.ease}</td><td>${esc(x.comments)}</td><td>${esc(x.suggestion)}</td><td>${x.status === "New" ? `<button class="btn sm" type="button" data-backlog="${x.id}">Add to backlog</button> <button class="btn sm alt" type="button" data-dismiss="${x.id}">Dismiss</button>` : `${esc(x.status)}${x.jira_key ? ` · ${esc(x.jira_key)}` : ""}`}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty" style="margin-top:10px">No feedback yet. Ask writers, reviewers and the editor to run their scripts on the User testing page.</div>`}
+  <h3 style="margin-top:28px">Improvement backlog (${backlog.length})</h3>
+  ${backlog.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>Improvement</th><th>Priority</th><th>Jira key</th><th>Status</th><th>Added</th></tr></thead><tbody>${backlog.map(b => `<tr><td><b>${esc(b.title)}</b><br><span class="hint small">${esc(b.description)}</span></td><td>${esc(b.priority)}</td><td>${esc(b.jira_key || "—")}</td><td><select data-bl-status="${b.id}" aria-label="Status">${["To Do", "In Progress", "Done"].map(s => `<option ${b.status === s ? "selected" : ""}>${s}</option>`).join("")}</select></td><td class="num">${esc(fmtDate(b.created_at))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty" style="margin-top:10px">Add the top improvements from tester feedback here.</div>`}`;
+  $("#gform").addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target, u = f.url.value.trim(); if (!fieldErr(f, "url", !u || /^https:\/\//i.test(u) ? "" : "Use an https:// link.")) return;
+    try { await rpc("set_setting", { p_key: "uat_form_url", p_value: u }); toast(u ? "Google Form link saved." : "Google Form link removed."); } catch (e) { fieldErr(f, "url", errMsg(e)); }
+  });
+  $("#fb-csv")?.addEventListener("click", () => csvDownload("Inkwell_User_Testing_Feedback.csv", [["Feedback ID", "Date", "Role tested", "Tester name", "Task", "Result", "Ease (1-5)", "Comments", "Improvement suggestion", "Jira key if added to backlog"], ...fb.map(x => [x.ref, x.feedback_date, x.role_tested, x.tester_name, x.task, x.result, x.ease, x.comments, x.suggestion, x.jira_key])]));
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-backlog]");
+  if (b) {
+    const x = S.fb.find(y => y.id === b.dataset.backlog);
+    openDlg(`${X}<h2 style="margin-top:0">Add to backlog</h2><p class="hint">From ${esc(x.ref)} · ${esc(x.role_tested)} · “${esc(x.task)}”</p>
+    <form class="f" id="blf" novalidate><label for="bl-t">Improvement</label><input id="bl-t" name="title" value="${esc(x.suggestion || x.comments).slice(0, 200)}"><div class="err" data-err="title"></div>
+    <label for="bl-d">Details</label><textarea id="bl-d" name="desc" style="min-height:80px">${esc(`Tester: ${x.tester_name}\nTask: ${x.task}\nResult: ${x.result} (ease ${x.ease}/5)\nComments: ${x.comments}`)}</textarea>
+    <div class="row"><div class="grow"><label for="bl-p">Priority</label><select id="bl-p" name="prio"><option>Must</option><option selected>Should</option><option>Could</option></select></div><div class="grow"><label for="bl-j">Jira key <span class="opt">(optional)</span></label><input id="bl-j" name="jira" placeholder="AG4-60"></div></div>
+    <div class="form-err" id="bl-err"></div><button class="btn" type="submit">Add to backlog</button></form>`);
+    $("#blf").addEventListener("submit", async ev => {
+      ev.preventDefault(); const f = ev.target; if (!fieldErr(f, "title", f.title.value.trim().length >= 3 ? "" : "Describe the improvement (3+ characters).")) return;
+      try {
+        await q(sb.from("backlog_items").insert({ title: f.title.value.trim(), description: f.desc.value.trim(), priority: f.prio.value, jira_key: f.jira.value.trim(), feedback_id: x.id, created_by: S.session.user.id }));
+        await q(sb.from("uat_feedback").update({ status: "Added to backlog", jira_key: f.jira.value.trim() }).eq("id", x.id));
+        closeDlg(); toast("Added to the backlog."); drawDesk();
+      } catch (e2) { $("#bl-err").textContent = errMsg(e2); }
+    });
+    return;
+  }
+  const d = e.target.closest("[data-dismiss]");
+  if (d) { try { await q(sb.from("uat_feedback").update({ status: "Dismissed" }).eq("id", d.dataset.dismiss)); toast("Feedback dismissed."); drawDesk(); } catch (e2) { toast(errMsg(e2), true); } }
+});
+document.addEventListener("change", async e => {
+  const s = e.target.closest("[data-bl-status]"); if (!s) return;
+  try { await q(sb.from("backlog_items").update({ status: s.value }).eq("id", s.dataset.blStatus)); toast("Backlog status saved."); } catch (e2) { toast(errMsg(e2), true); }
+});
+
+/* ================== SPRINT TESTING (US06) ================== */
+async function viewQA(app) {
+  const [tests, defects] = await Promise.all([
+    q(sb.from("test_cases").select("*").order("id", { ascending: true })),
+    q(sb.from("defects").select("*").order("created_at", { ascending: false }))
+  ]);
+  S.tests = tests; S.defects = defects;
+  const pass = tests.filter(t => t.result === "Pass").length, fail = tests.filter(t => t.result === "Fail").length;
+  app.innerHTML = `<h2>Sprint 1 testing</h2><p class="lede">Run the ${tests.length} test cases for the flow from submission to scoring. Record what actually happened, then log any defect as a bug.</p>
+  <div class="cols" style="margin-top:12px"><div class="panel"><b style="font:500 32px var(--serif)">${pass}</b><p class="hint" style="margin:0">Pass</p></div><div class="panel"><b style="font:500 32px var(--serif)">${fail}</b><p class="hint" style="margin:0">Fail</p></div><div class="panel"><b style="font:500 32px var(--serif)">${tests.length - pass - fail}</b><p class="hint" style="margin:0">Not run</p></div><div class="panel"><b style="font:500 32px var(--serif)">${defects.filter(d => !["Resolved", "Closed"].includes(d.status)).length}</b><p class="hint" style="margin:0">Open defects</p></div></div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" data-qa="tests" aria-selected="${S.qaTab === "tests"}">Test cases</button><button type="button" role="tab" data-qa="defects" aria-selected="${S.qaTab === "defects"}">Defects</button></div><div id="qa"></div>`;
+  drawQA();
+}
+document.addEventListener("click", e => { const t = e.target.closest("[data-qa]"); if (t) { S.qaTab = t.dataset.qa; $$("[data-qa]").forEach(b => b.setAttribute("aria-selected", String(b === t))); drawQA(); } });
+function drawQA() {
+  const box = $("#qa"), tests = S.tests, defects = S.defects;
+  if (S.qaTab === "tests") {
+    box.innerHTML = `<div class="row" style="justify-content:flex-end"><button class="btn sm alt" type="button" id="tc-csv">Download results CSV</button></div><div class="stack" style="margin-top:12px">${tests.map(t => `<article class="panel"><div class="row" style="justify-content:space-between"><span class="meta"><b>${esc(t.code)}</b><span>${esc(t.story)}</span>${t.executed_at ? `<span>Run ${esc(fmtDateTime(t.executed_at))} by ${esc(t.tester_name)}</span>` : ""}</span><span class="pill ${sk(t.result)}">${esc(t.result)}</span></div>
+      <h3 style="margin-top:6px">${esc(t.title)}</h3><p class="small" style="white-space:pre-line">${esc(t.steps)}</p><p class="small"><b>Expected:</b> ${esc(t.expected)}</p>
+      <form class="tc" data-id="${t.id}" novalidate><div class="row"><div class="grow"><label for="ta-${t.id}">Actual result</label><input id="ta-${t.id}" name="actual" value="${esc(t.actual)}" placeholder="What happened when you ran it"></div>
+      <div style="flex:0 0 160px"><label for="tr-${t.id}">Result</label><select id="tr-${t.id}" name="result">${["Not Run", "Pass", "Fail"].map(r => `<option ${t.result === r ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+      <div style="flex:0 0 180px"><label for="tt-${t.id}">Tester</label><input id="tt-${t.id}" name="tester" value="${esc(t.tester_name || S.profile.full_name)}"></div></div>
+      <div class="form-err" role="alert"></div><div class="row"><button class="btn sm" type="submit" style="margin-top:12px">Save result</button>${t.result === "Fail" ? `<button class="btn sm alt" type="button" data-log-bug="${t.id}" style="margin-top:12px">Log defect</button>` : ""}</div></form></article>`).join("")}</div>`;
+    $("#tc-csv").addEventListener("click", () => csvDownload("Inkwell_Sprint1_Test_Results.csv", [["Test ID", "Story", "Title", "Steps", "Expected", "Actual", "Result", "Tester", "Executed"], ...tests.map(t => [t.code, t.story, t.title, t.steps, t.expected, t.actual, t.result, t.tester_name, t.executed_at || ""])]));
+  } else {
+    const tc = id => tests.find(t => t.id === id)?.code || "";
+    box.innerHTML = `<div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start">
+    <form class="f panel" id="dfform" novalidate><h3>Log a defect</h3>
+      <label for="df-t">Summary</label><input id="df-t" name="title" maxlength="200"><div class="err" data-err="title"></div>
+      <label for="df-d">What happened</label><textarea id="df-d" name="desc" style="min-height:80px"></textarea>
+      <label for="df-s">Steps to reproduce</label><textarea id="df-s" name="steps" style="min-height:70px"></textarea>
+      <div class="row"><div class="grow"><label for="df-sev">Severity</label><select id="df-sev" name="sev">${["Low", "Medium", "High", "Critical"].map(s => `<option ${s === "Medium" ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+      <div class="grow"><label for="df-tc">Test case</label><select id="df-tc" name="tc"><option value="">None</option>${tests.map(t => `<option value="${t.id}" ${String(S.bugFor) === String(t.id) ? "selected" : ""}>${esc(t.code)} ${esc(t.title)}</option>`).join("")}</select></div></div>
+      <label for="df-j">Jira key <span class="opt">(once raised in Jira)</span></label><input id="df-j" name="jira" placeholder="AG4-…">
+      <div class="form-err" id="df-err"></div><button class="btn" type="submit">Log defect</button></form>
+    <div><div class="row" style="justify-content:space-between"><h3>Defects (${defects.length})</h3><button class="btn sm alt" type="button" id="df-csv" ${defects.length ? "" : "disabled"}>Export for Jira (CSV)</button></div>
+    <p class="hint small">The CSV uses Jira's import columns (Summary, Issue Type = Bug, Priority, Description) so you can bring these in through Jira's CSV importer.</p>
+    <div class="stack" style="margin-top:10px">${defects.map(d => `<article class="panel"><div class="row" style="justify-content:space-between"><span class="meta"><b>${esc(d.code)}</b><span>${esc(d.severity)}</span>${d.test_case_id ? `<span>${esc(tc(d.test_case_id))}</span>` : ""}<span>${esc(fmtDate(d.created_at))}</span></span><span class="pill ${["Resolved", "Closed"].includes(d.status) ? "st-Pass" : "st-Fail"}">${esc(d.status)}</span></div>
+      <h3 style="margin-top:6px;font-size:18px">${esc(d.title)}</h3>${d.description ? `<p class="small">${esc(d.description)}</p>` : ""}
+      <div class="row"><select data-df-status="${d.id}" style="max-width:160px" aria-label="Status">${["Open", "In Progress", "Resolved", "Closed"].map(s => `<option ${d.status === s ? "selected" : ""}>${s}</option>`).join("")}</select><input data-df-jira="${d.id}" value="${esc(d.jira_key)}" placeholder="Jira key" style="max-width:140px" aria-label="Jira key"></div></article>`).join("") || `<div class="empty">No defects logged.</div>`}</div></div></div>`;
+    S.bugFor = null;
+    $("#dfform").addEventListener("submit", async ev => {
+      ev.preventDefault(); const f = ev.target; if (!fieldErr(f, "title", f.title.value.trim().length >= 3 ? "" : "Write a short summary (3+ characters).")) return;
+      try {
+        await q(sb.from("defects").insert({ title: f.title.value.trim(), description: f.desc.value.trim(), steps: f.steps.value.trim(), severity: f.sev.value, test_case_id: f.tc.value ? Number(f.tc.value) : null, jira_key: f.jira.value.trim(), reported_by: S.session.user.id, reporter_name: S.profile.full_name }));
+        toast("Defect logged."); S.qaTab = "defects"; render();
+      } catch (e) { $("#df-err").textContent = errMsg(e); }
+    });
+    $("#df-csv")?.addEventListener("click", () => csvDownload("Inkwell_Defects_Jira_Import.csv", [["Summary", "Issue Type", "Priority", "Description", "Labels", "Status", "Issue key"], ...defects.map(d => [d.title, "Bug", { Low: "Low", Medium: "Medium", High: "High", Critical: "Highest" }[d.severity], `${d.description}\n\nSteps:\n${d.steps}\n\nTest case: ${tc(d.test_case_id) || "-"}\nReported by: ${d.reporter_name} (${d.code})`, "Inkwell-Sprint1", d.status, d.jira_key])]));
+  }
+}
+document.addEventListener("submit", async e => {
+  const f = e.target.closest("form.tc"); if (!f) return; e.preventDefault();
+  const err = f.querySelector(".form-err"); err.textContent = "";
+  if (f.result.value !== "Not Run" && !f.actual.value.trim()) { err.textContent = "Describe the actual result before marking Pass or Fail."; return; }
+  if (f.result.value !== "Not Run" && !f.tester.value.trim()) { err.textContent = "Enter the tester's name."; return; }
+  try { await rpc("record_test_result", { p_test: Number(f.dataset.id), p_result: f.result.value, p_actual: f.actual.value.trim(), p_tester: f.tester.value.trim() }); toast("Result saved."); render(); }
+  catch (e2) { err.textContent = errMsg(e2); }
+});
+document.addEventListener("click", e => { const b = e.target.closest("[data-log-bug]"); if (b) { S.bugFor = b.dataset.logBug; S.qaTab = "defects"; $$("[data-qa]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.qa === "defects"))); drawQA(); } });
+document.addEventListener("change", async e => {
+  const s = e.target.closest("[data-df-status]"), j = e.target.closest("[data-df-jira]"); if (!s && !j) return;
+  try { await q(sb.from("defects").update(s ? { status: s.value, updated_at: new Date().toISOString() } : { jira_key: j.value.trim(), updated_at: new Date().toISOString() }).eq("id", (s || j).dataset[s ? "dfStatus" : "dfJira"])); toast("Defect updated."); } catch (e2) { toast(errMsg(e2), true); }
+});
+
+/* ================== USER TESTING (US12) ================== */
+async function viewUAT(app) {
+  const [scripts, settings, mine] = await Promise.all([
+    q(sb.from("test_scripts").select("*").order("role", { ascending: true }).order("step", { ascending: true })),
+    q(sb.from("app_settings").select("key,value")),
+    q(sb.from("uat_feedback").select("*").eq("user_id", S.session.user.id).order("created_at", { ascending: false }))
+  ]);
+  const myRole = { student: "Writer", reviewer: "Reviewer", editor: "Editor", tester: "Writer" }[role()] || "Reader";
+  S.uatRole = S.uatRole || myRole;
+  const form = safeUrl(settings.find(s => s.key === "uat_form_url")?.value);
+  const roles = ["Writer", "Reviewer", "Editor", "Reader"], list = scripts.filter(s => s.role === S.uatRole);
+  app.innerHTML = `<h2>User testing</h2><p class="lede">Try the portal as you really would. Follow the script for your role, then tell us how each task went. The editor reviews every response and adds the top improvements to the backlog.</p>
+  <div class="tabs" role="tablist">${roles.map(r => `<button type="button" role="tab" data-uat-role="${r}" aria-selected="${S.uatRole === r}">${r} script</button>`).join("")}</div>
+  <div class="cols" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">
+    <div><div class="tw"><table><thead><tr><th>Step</th><th>Task</th><th>Expected result</th><th>Story</th></tr></thead><tbody>${list.map(s => `<tr><td>${s.step}</td><td>${esc(s.task)}</td><td>${esc(s.expected)}</td><td>${esc(s.story)}</td></tr>`).join("")}</tbody></table></div>
+    ${form ? `<a class="btn alt" href="${esc(form)}" target="_blank" rel="noopener">Open the team's Google Form</a>` : ""}</div>
+    <form class="f panel" id="uatf" novalidate><h3>Send feedback on a task</h3>
+      <div class="row"><div class="grow"><label for="u-name">Your name</label><input id="u-name" name="name" value="${esc(S.profile.full_name)}"><div class="err" data-err="name"></div></div><div class="grow"><label for="u-role">Role tested</label><select id="u-role" name="role">${roles.map(r => `<option ${S.uatRole === r ? "selected" : ""}>${r}</option>`).join("")}</select></div></div>
+      <label for="u-task">Task</label><select id="u-task" name="task">${list.map(s => `<option>${esc(s.task)}</option>`).join("")}<option value="__other">Something else</option></select>
+      <input name="other" id="u-other" placeholder="Describe the task" style="margin-top:8px" hidden aria-label="Other task"><div class="err" data-err="task"></div>
+      <fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="lbl" style="margin:0 0 6px">How did it go?</legend>${["Completed", "Struggled", "Could not complete"].map((r, i) => `<label class="check" style="margin:4px 0"><input type="radio" name="result" value="${r}" ${i === 0 ? "checked" : ""}> ${r}</label>`).join("")}</fieldset>
+      <fieldset style="border:0;padding:0;margin:16px 0 0"><legend class="lbl" style="margin:0 0 6px">How easy was it? <span class="crit-desc">1 = very hard, 5 = very easy</span></legend><div class="score">${[1, 2, 3, 4, 5].map(n => `<input type="radio" id="ease${n}" name="ease" value="${n}"><label for="ease${n}">${n}</label>`).join("")}</div><div class="err" data-err="ease"></div></fieldset>
+      <label for="u-com">What happened?</label><textarea id="u-com" name="comments" style="min-height:80px" maxlength="2000"></textarea>
+      <label for="u-sug">One improvement you'd suggest <span class="opt">(optional)</span></label><textarea id="u-sug" name="suggestion" style="min-height:70px" maxlength="2000"></textarea>
+      <div class="form-err" id="u-err"></div><button class="btn" type="submit">Send feedback</button></form>
+  </div>
+  <h3 style="margin-top:28px">Your feedback (${mine.length})</h3>
+  ${mine.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>ID</th><th>Role</th><th>Task</th><th>Result</th><th class="num">Ease</th><th>Status</th></tr></thead><tbody>${mine.map(x => `<tr><td>${esc(x.ref)}</td><td>${esc(x.role_tested)}</td><td>${esc(x.task)}</td><td><span class="pill ${sk(x.result)}">${esc(x.result)}</span></td><td class="num">${x.ease}</td><td>${esc(x.status)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="hint">Nothing sent yet.</p>`}`;
+  const f = $("#uatf");
+  f.task.addEventListener("change", () => { $("#u-other").hidden = f.task.value !== "__other"; });
+  f.role.addEventListener("change", () => { S.uatRole = f.role.value; render(); });
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); $("#u-err").textContent = "";
+    const task = f.task.value === "__other" ? f.other.value.trim() : f.task.value, ease = Number(f.ease.value);
+    let ok = fieldErr(f, "name", f.name.value.trim() ? "" : "Enter your name.");
+    ok = fieldErr(f, "task", task ? "" : "Describe the task you tested.") && ok;
+    f.querySelector('[data-err="ease"]').textContent = ease >= 1 ? "" : "Choose a rating from 1 to 5."; if (!(ease >= 1)) ok = false;
+    if (!ok) return;
+    const b = f.querySelector("button[type=submit]"); busy(b, true, "Sending…");
+    try { await q(sb.from("uat_feedback").insert({ user_id: S.session.user.id, tester_name: f.name.value.trim(), role_tested: f.role.value, task, result: f.result.value, ease, comments: f.comments.value.trim(), suggestion: f.suggestion.value.trim() })); toast("Thanks. Your feedback was sent to the editor."); render(); }
+    catch (e) { $("#u-err").textContent = errMsg(e); busy(b, false); }
+  });
+}
+document.addEventListener("click", e => { const t = e.target.closest("[data-uat-role]"); if (t) { S.uatRole = t.dataset.uatRole; render(); } });
+
+/* ================== BOOT ================== */
+(async function boot() {
+  if (!window.supabase || !window.supabase.createClient) {
+    $("#app").innerHTML = `<h2>Inkwell couldn't start</h2><p class="lede">The Supabase library didn't load. Check your internet connection (or an ad blocker) and reload the page.</p>`; return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  // Supabase advises against awaiting other Supabase calls inside this callback, so defer the work.
+  sb.auth.onAuthStateChange((event, session) => setTimeout(async () => {
+    const was = S.session?.user?.id; S.session = session;
+    if (event === "PASSWORD_RECOVERY") { S.recovering = true; }
+    if ((session?.user?.id || null) !== (was || null) || event === "PASSWORD_RECOVERY") {
+      try { await loadProfile(); } catch (e) { console.error(e); }
+      if (event === "SIGNED_IN" && location.hash === "#/signin") { location.hash = S.after || (role() === "editor" ? "#/desk" : role() === "reviewer" ? "#/queue" : "#/"); S.after = null; return; }
+      if (S.booted) render();
+    }
+  }, 0));
+  const { data } = await sb.auth.getSession(); S.session = data.session;
+  try { await loadProfile(); } catch (e) { console.error(e); }
+  S.booted = true;
+  if (/access_token|type=recovery|error_description/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
+  render();
+})();
+</script>
+</body>
+</html>
