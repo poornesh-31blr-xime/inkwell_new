@@ -507,11 +507,24 @@ async function viewAccount(app) {
   app.innerHTML = `<h2>Your account</h2><div class="panel" style="max-width:720px">
     <p class="meta"><span>${esc(p.email)}</span><span class="pill">${esc(ROLE_LABEL[p.role] || p.role)}</span></p>
     <form class="f" id="namef" novalidate><label for="nm">Display name</label><input id="nm" name="name" value="${esc(p.full_name)}" maxlength="80"><div class="err" data-err="name"></div><button class="btn" type="submit">Save name</button></form></div>
+    <div class="panel" style="max-width:720px"><h3>Change password</h3>
+    <form class="f" id="pwchange" novalidate><label for="pw1">New password</label><input id="pw1" name="pw1" type="password" autocomplete="new-password"><div class="err" data-err="pw1"></div>
+    <label for="pw2">Repeat new password</label><input id="pw2" name="pw2" type="password" autocomplete="new-password"><div class="err" data-err="pw2"></div>
+    <button class="btn" type="submit">Change password</button></form></div>
     ${p.role !== "editor" ? `<div class="panel" style="max-width:720px"><h3>Faculty editor access</h3><p class="hint">If you are the faculty editor, enter the editor code you were given. This switches your account to the editor role.</p>
     <form class="f" id="codef" novalidate><label for="ec">Editor code</label><input id="ec" name="code" autocomplete="off" style="max-width:260px;text-transform:uppercase"><div class="err" data-err="code"></div><button class="btn alt" type="submit">Become editor</button></form></div>` : ""}`;
   $("#namef").addEventListener("submit", async ev => {
     ev.preventDefault(); const f = ev.target, v = f.name.value.trim(); if (!fieldErr(f, "name", v ? "" : "Enter a name.")) return;
     try { S.profile = await rpc("update_my_name", { p_name: v }); renderChrome(); toast("Name saved."); } catch (e) { fieldErr(f, "name", errMsg(e)); }
+  });
+  $("#pwchange").addEventListener("submit", async ev => {
+    ev.preventDefault(); const f = ev.target;
+    let ok = fieldErr(f, "pw1", f.pw1.value.length >= 6 ? "" : "Use at least 6 characters.");
+    ok = fieldErr(f, "pw2", f.pw2.value === f.pw1.value ? "" : "The two passwords don't match.") && ok;
+    if (!ok) return;
+    const b = f.querySelector("button[type=submit]"); busy(b, true);
+    try { const { error } = await sb.auth.updateUser({ password: f.pw1.value }); if (error) throw error; f.reset(); busy(b, false); toast("Password changed."); }
+    catch (e) { fieldErr(f, "pw1", errMsg(e)); busy(b, false); }
   });
   $("#codef")?.addEventListener("submit", async ev => {
     ev.preventDefault(); const f = ev.target; if (!fieldErr(f, "code", f.code.value.trim() ? "" : "Enter the code.")) return;
