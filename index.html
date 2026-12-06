@@ -83,6 +83,13 @@ p{margin:0 0 10px}
 .piece{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--gc,var(--ink));padding:20px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:220px;transition:box-shadow .15s,transform .15s}
 .piece:hover{box-shadow:6px 6px 0 var(--soft);transform:translateY(-2px)}
 .piece .genre{font:600 12px var(--sans);color:var(--gc)}
+.cover{display:block;width:100%;object-fit:cover;background:var(--bg-alt)}
+.piece .cover{max-width:none;width:calc(100% + 40px);height:170px;margin:-20px -20px 10px;border-bottom:1px solid var(--soft);filter:saturate(.92)}
+.dlg .cover.lead{width:100%;height:220px;margin:0 0 16px;border:1px solid var(--soft)}
+.cover-pick{display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:start}
+.cover-pick .cover{height:120px;border:1px solid var(--soft)}
+.thumb{width:84px;height:84px;flex:0 0 auto;border:1px solid var(--soft)}
+@media (max-width:640px){.cover-pick{grid-template-columns:1fr}.piece .cover{height:190px}}
 .piece h3{font-size:24px}
 .piece .by{font:500 14px var(--sans);color:var(--mut)}
 .piece .excerpt{font:400 16px/1.6 var(--serif);color:var(--ink);opacity:.85;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
@@ -248,6 +255,33 @@ const STATUS_HELP = {
   "Revise": "The editor has asked for a revision. See the note below.",
   "Declined": "Not accepted this time. See the note below."
 };
+/* Cover images: uploaded file in the "covers" bucket, a sample URL, or a default per genre */
+const GENRE_COVER = {
+  "Poetry": "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=800&q=80",
+  "Short story": "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=800&q=80",
+  "Essay": "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80",
+  "Flash fiction": "https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=800&q=80"
+};
+const GENRE_TINT = { "Poetry": "#8F3434", "Short story": "#2E5F68", "Essay": "#A67B2B", "Flash fiction": "#6E8273" };
+const genreSVG = g => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 340'><rect width='800' height='340' fill='${GENRE_TINT[g] || "#181817"}'/><path d='M400 110c-12 22-30 36-30 54a30 30 0 0060 0c0-18-18-32-30-54z' fill='#F3F0EA' opacity='.85'/><text x='400' y='250' font-family='Georgia,serif' font-size='28' fill='#F3F0EA' text-anchor='middle'>${String(g || "Inkwell").replace(/[<&]/g, "")}</text></svg>`);
+const coverSrc = (url, genre) => !url ? (GENRE_COVER[genre] || genreSVG(genre)) : /^https:\/\//i.test(url) ? url : `${SUPABASE_URL}/storage/v1/object/public/covers/${encodeURIComponent(url)}`;
+const coverImg = (url, genre, cls = "cover", alt = "") => `<img class="${cls}" src="${esc(coverSrc(url, genre))}" alt="${esc(alt)}" loading="lazy" data-g="${esc(genre)}" onerror="coverFail(this)">`;
+window.coverFail = el => { el.onerror = null; el.src = genreSVG(el.dataset.g); };
+const COVER_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+async function checkCover(f) {
+  if (!f) return "";
+  if (!COVER_TYPES[f.type]) return "Use a JPG, PNG or WebP image.";
+  if (f.size > 2 * 1024 * 1024) return `This image is ${(f.size / 1048576).toFixed(1)} MB. The limit is 2 MB.`;
+  const h = new Uint8Array(await f.slice(0, 12).arrayBuffer()), s = a => String.fromCharCode(...a);
+  const ok = (h[0] === 0xFF && h[1] === 0xD8) || (h[0] === 0x89 && s(h.slice(1, 4)) === "PNG") || (s(h.slice(0, 4)) === "RIFF" && s(h.slice(8, 12)) === "WEBP");
+  return ok ? "" : "This file isn't a valid JPG, PNG or WebP image.";
+}
+async function uploadCover(f) {
+  const name = (crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))) + "." + COVER_TYPES[f.type];
+  const { error } = await sb.storage.from("covers").upload(name, f, { contentType: f.type, upsert: false });
+  if (error) throw error;
+  return name;
+}
 const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } } };
 
 function toast(msg, bad = false) {
@@ -395,7 +429,7 @@ function drawPieces() {
   $("#chips").innerHTML = ["All", ...GENRES].map(g => `<button type="button" class="chip ${g === "All" ? "" : gk(g)}" data-genre="${esc(g)}" aria-pressed="${f === g}">${g === "All" ? `All genres (${all.length})` : `<span class="dot"></span>${esc(g)}`}</button>`).join("");
   const groups = GENRES.filter(g => f === "All" || f === g).map(g => [g, all.filter(p => p.genre === g)]).filter(([, l]) => l.length);
   $("#pieces").innerHTML = groups.length ? groups.map(([g, l]) => `<section class="${gk(g)}"><div class="genre-head"><h2><span class="dot"></span>${esc(g)}</h2><span class="hint">${l.length} piece${l.length === 1 ? "" : "s"}</span></div>
-    <div class="grid">${l.map(p => `<button type="button" class="piece ${gk(p.genre)}" data-read="${p.id}"><span class="genre">${esc(p.genre)}</span><h3>${esc(p.title)}</h3><span class="by">by ${esc(p.author_name)}</span>${p.body ? `<p class="excerpt">${esc(p.body)}</p>` : ""}<span class="foot">${p.approved_comments ? `${p.approved_comments} reader comment${p.approved_comments === 1 ? "" : "s"}` : "Read the piece"}</span></button>`).join("")}</div></section>`).join("")
+    <div class="grid">${l.map(p => `<button type="button" class="piece ${gk(p.genre)}" data-read="${p.id}">${coverImg(p.cover_url, p.genre)}<span class="genre">${esc(p.genre)}</span><h3>${esc(p.title)}</h3><span class="by">by ${esc(p.author_name)}</span>${p.body ? `<p class="excerpt">${esc(p.body)}</p>` : ""}<span class="foot">${p.approved_comments ? `${p.approved_comments} reader comment${p.approved_comments === 1 ? "" : "s"}` : "Read the piece"}</span></button>`).join("")}</div></section>`).join("")
     : `<div class="empty" style="margin-top:20px">${all.length ? `No ${esc(f.toLowerCase())} in this issue. Choose another genre.` : "No pieces are published in this issue yet."}</div>`;
 }
 document.addEventListener("click", e => {
@@ -404,7 +438,7 @@ document.addEventListener("click", e => {
 });
 async function openPiece(id) {
   const p = (S.pieces || []).find(x => x.id === id); if (!p) return;
-  openDlg(`${X}<div class="${gk(p.genre)}"><span class="pill" style="color:var(--gc);border-color:var(--gc)">${esc(p.genre)}</span><h2 style="margin-top:12px">${esc(p.title)}</h2><p class="hint">by ${esc(p.author_name)}</p>
+  openDlg(`${X}<div class="${gk(p.genre)}" style="clear:both;padding-top:4px">${coverImg(p.cover_url, p.genre, "cover lead", p.title)}<span class="pill" style="color:var(--gc);border-color:var(--gc)">${esc(p.genre)}</span><h2 style="margin-top:12px">${esc(p.title)}</h2><p class="hint">by ${esc(p.author_name)}</p>
     ${p.body ? `<div class="reading">${esc(p.body)}</div>` : ""}
     ${safeUrl(p.gdoc_url) ? `<a class="btn alt" href="${esc(safeUrl(p.gdoc_url))}" target="_blank" rel="noopener">Read the full piece in Google Docs</a>` : ""}
     <section style="margin-top:28px"><h3>Reader comments</h3><div id="comments"><p class="hint">Loading comments…</p></div><div id="comment-form"></div></section></div>`);
@@ -546,6 +580,11 @@ async function viewSubmit(app) {
     <label for="s-title">Title</label><input id="s-title" name="title" maxlength="200"><div class="err" data-err="title"></div>
     <label for="s-genre">Genre</label><select id="s-genre" name="genre"><option value="">Choose a genre</option>${GENRES.map(g => `<option>${g}</option>`).join("")}</select><div class="err" data-err="genre"></div>
     <label for="s-link">Google Docs link</label><input id="s-link" name="link" type="url" inputmode="url" placeholder="https://docs.google.com/document/d/…"><p class="hint small" style="margin:4px 0 0">Set sharing to “Anyone with the link can view”, and leave your name out of the document.</p><div class="err" data-err="link"></div>
+    <span class="lbl">Cover image <span class="opt" style="font-weight:400;color:var(--mut)">(optional)</span></span>
+    <div class="cover-pick"><img class="cover" id="s-cover-prev" alt="Cover preview" src="${esc(genreSVG(""))}"><div>
+      <label for="s-cover" class="sr">Upload a cover image</label><input id="s-cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp">
+      <p class="hint small" style="margin:6px 0 0" id="s-cover-hint">JPG, PNG or WebP, up to 2 MB. Without one, a default image for your genre is used.</p>
+      <button type="button" class="linkbtn" id="s-cover-clear" hidden>Remove image</button><div class="err" data-err="cover"></div></div></div>
     <label for="s-body">Text for the magazine page <span class="opt">(optional)</span></label><textarea id="s-body" name="body" placeholder="Paste your piece here if you'd like it shown in full when published."></textarea><div class="wc" id="s-wc"></div><div class="err" data-err="body"></div>
     <label class="check"><input type="checkbox" name="orig"> <span>This is my own original work and hasn't been published elsewhere. I understand plagiarised work will be declined.</span></label><div class="err" data-err="orig"></div>
     <div class="form-err" id="s-err" role="alert"></div>
@@ -560,6 +599,17 @@ async function viewSubmit(app) {
     $("#s-wc").classList.toggle("over", over); return over;
   };
   f.body.addEventListener("input", limit); f.genre.addEventListener("change", limit); limit();
+  let coverFile = null, coverUrl = "";
+  const showCover = () => { const prev = $("#s-cover-prev"); prev.dataset.g = f.genre.value; prev.onerror = () => window.coverFail(prev); prev.src = coverUrl || (f.genre.value ? coverSrc(null, f.genre.value) : genreSVG("")); $("#s-cover-clear").hidden = !coverFile; $("#s-cover-hint").textContent = coverFile ? `Selected: ${coverFile.name}` : "JPG, PNG or WebP, up to 2 MB. Without one, a default image for your genre is used."; };
+  f.genre.addEventListener("change", showCover);
+  f.cover.addEventListener("change", async () => {
+    const file = f.cover.files[0]; if (coverUrl) URL.revokeObjectURL(coverUrl); coverFile = null; coverUrl = "";
+    const msg = await checkCover(file); fieldErr(f, "cover", msg);
+    if (file && !msg) { coverFile = file; coverUrl = URL.createObjectURL(file); } else f.cover.value = "";
+    showCover();
+  });
+  $("#s-cover-clear").addEventListener("click", () => { if (coverUrl) URL.revokeObjectURL(coverUrl); coverFile = null; coverUrl = ""; f.cover.value = ""; showCover(); });
+  showCover();
   f.addEventListener("submit", async ev => {
     ev.preventDefault(); $("#s-err").textContent = "";
     const v = { title: f.title.value.trim(), genre: f.genre.value, link: f.link.value.trim(), body: f.body.value };
@@ -571,7 +621,10 @@ async function viewSubmit(app) {
     if (!ok) { f.querySelector('[aria-invalid="true"]')?.focus(); return; }
     const b = f.querySelector("button[type=submit]"); busy(b, true, "Sending…");
     try {
-      const r = await rpc("submit_piece", { p_title: v.title, p_genre: v.genre, p_gdoc_url: v.link, p_body: v.body });
+      let cover = null;
+      if (coverFile) { b.textContent = "Uploading image…"; try { cover = await uploadCover(coverFile); } catch (e) { fieldErr(f, "cover", "The image couldn't be uploaded: " + errMsg(e)); busy(b, false); return; } }
+      b.textContent = "Sending…";
+      const r = await rpc("submit_piece", { p_title: v.title, p_genre: v.genre, p_gdoc_url: v.link, p_body: v.body, p_cover: cover });
       toast(`Sent. ${r.ref} is now Received.`); location.hash = "#/mine";
     } catch (e) { $("#s-err").textContent = errMsg(e); busy(b, false); }
   });
@@ -579,17 +632,42 @@ async function viewSubmit(app) {
 
 /* ================== MY SUBMISSIONS (US03, US08) ================== */
 async function viewMine(app) {
-  const rows = await q(sb.from("submissions").select("id,ref,title,genre,gdoc_url,status,created_at,decision_note,decided_at,published,issue_id").order("created_at", { ascending: false }));
+  const rows = await q(sb.from("submissions").select("id,ref,title,genre,gdoc_url,status,created_at,decision_note,decided_at,published,issue_id,cover_url").order("created_at", { ascending: false }));
   await loadIssues();
   const iname = id => S.issues.find(i => i.id === id)?.title || "";
+  S.mine = rows;
   app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>My submissions</h2><p class="lede">Only you can see this list.</p></div>${issueState(S.issue).key === "open" ? `<a class="btn" href="#/submit">Submit a piece</a>` : ""}</div>
   ${rows.length ? `<div class="stack" style="margin-top:12px">${rows.map(s => `<article class="panel ${gk(s.genre)}" style="border-top:4px solid var(--gc)">
     <div class="row" style="justify-content:space-between"><span class="meta"><span>${esc(s.ref)}</span><span>${esc(s.genre)}</span><span>Sent ${esc(fmtDate(s.created_at))}</span>${iname(s.issue_id) ? `<span>${esc(iname(s.issue_id))}</span>` : ""}</span><span class="pill ${sk(s.status)}">${esc(s.status)}${s.published ? " · Published" : ""}</span></div>
-    <h3 style="margin-top:8px">${esc(s.title)}</h3><p class="hint" style="margin:0">${esc(STATUS_HELP[s.status] || "")}</p>
+    <div class="row" style="align-items:flex-start;flex-wrap:nowrap;margin-top:10px;gap:14px">${coverImg(s.cover_url, s.genre, "cover thumb", "")}<div><h3>${esc(s.title)}</h3><p class="hint" style="margin:0">${esc(STATUS_HELP[s.status] || "")}</p><button type="button" class="linkbtn" data-cover="${s.id}" style="margin-top:6px">Change cover image</button></div></div>
     ${s.decision_note ? `<div class="note"><b>Decision: ${esc(s.status)}${s.decided_at ? " · " + esc(fmtDate(s.decided_at)) : ""}</b>${esc(s.decision_note)}</div>` : ""}
     ${safeUrl(s.gdoc_url) ? `<a class="linkbtn" style="display:inline-block;margin-top:10px" href="${esc(safeUrl(s.gdoc_url))}" target="_blank" rel="noopener">Open my Google Doc</a>` : ""}
   </article>`).join("")}</div>` : `<div class="empty" style="margin-top:16px">You haven't submitted anything yet. <a href="#/submit">Submit your first piece</a>.</div>`}`;
 }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-cover]"); if (!b) return;
+  const s = (S.mine || []).find(x => x.id === b.dataset.cover); if (!s) return;
+  openDlg(`${X}<h2 style="margin-top:0">Cover image</h2><p class="hint">For “${esc(s.title)}”. Shown on the magazine card and reading view. JPG, PNG or WebP, up to 2 MB.</p>
+    <img class="cover lead" id="cv-prev" alt="Cover preview" src="${esc(coverSrc(s.cover_url, s.genre))}" data-g="${esc(s.genre)}" onerror="coverFail(this)">
+    <form class="f" id="cvf" novalidate><label for="cv-file">Upload a new image</label><input id="cv-file" name="file" type="file" accept="image/jpeg,image/png,image/webp"><div class="err" data-err="file"></div>
+    <div class="row"><button class="btn" type="submit" disabled>Save image</button><button class="btn alt" type="button" id="cv-default" ${s.cover_url ? "" : "disabled"}>Use the default image</button></div></form>`);
+  const f = $("#cvf"); let file = null, url = "";
+  f.file.addEventListener("change", async () => {
+    if (url) URL.revokeObjectURL(url); file = null; url = "";
+    const fl = f.file.files[0], msg = await checkCover(fl); fieldErr(f, "file", msg);
+    if (fl && !msg) { file = fl; url = URL.createObjectURL(fl); $("#cv-prev").src = url; } else { f.file.value = ""; $("#cv-prev").src = coverSrc(s.cover_url, s.genre); }
+    f.querySelector("button[type=submit]").disabled = !file;
+  });
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); if (!file) return; const btn = f.querySelector("button[type=submit]"); busy(btn, true, "Uploading…");
+    try { const name = await uploadCover(file); await rpc("set_cover", { p_submission: s.id, p_cover: name }); closeDlg(); toast("Cover image saved."); render(); }
+    catch (e2) { fieldErr(f, "file", errMsg(e2)); busy(btn, false); }
+  });
+  $("#cv-default").addEventListener("click", async () => {
+    try { await rpc("set_cover", { p_submission: s.id, p_cover: null }); closeDlg(); toast("Default image restored."); render(); } catch (e2) { fieldErr(f, "file", errMsg(e2)); }
+  });
+});
 
 /* ================== REVIEWER QUEUE (US04, US05, US09) ================== */
 const CRIT = [["originality", "Originality", "Fresh idea, voice or angle"], ["language", "Language", "Word choice, grammar, clarity"], ["structure", "Structure", "Shape, pacing and coherence"], ["impact", "Impact", "How strongly it stays with you"]];
@@ -608,7 +686,7 @@ async function viewQueue(app) {
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-review]"); if (!b) return;
   const r = (S.queue || []).find(x => x.submission_id === b.dataset.review); if (!r) return;
-  openDlg(`${X}<span class="pill">${esc(r.genre)}</span><h2 style="margin-top:12px">${esc(r.title)}</h2><p class="hint">${esc(r.ref)} · Anonymous submission</p>
+  openDlg(`${X}<div style="clear:both;padding-top:4px">${coverImg(r.cover_url, r.genre, "cover lead")}</div><span class="pill">${esc(r.genre)}</span><h2 style="margin-top:12px">${esc(r.title)}</h2><p class="hint">${esc(r.ref)} · Anonymous submission</p>
   ${r.body ? `<div class="reading" style="font-size:17px">${esc(r.body)}</div>` : ""}
   ${safeUrl(r.gdoc_url) ? `<a class="btn alt" href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Open the Google Doc</a>` : ""}
   <form class="f" id="revf" novalidate style="margin-top:10px">
@@ -810,12 +888,12 @@ function printHTML(i, pieces) {
   .cover{page-break-after:always;text-align:center;padding-top:60mm}.cover .k{font:12pt Arial,sans-serif;color:#A67B2B}.cover h1{font-size:44pt;margin:8mm 0 4mm;font-weight:normal}.cover .t{font-size:18pt}.cover .d{font:11pt Arial,sans-serif;color:#555;margin-top:20mm}
   .ed{page-break-after:always}.ed h2,.toc h2{font-size:22pt;font-weight:normal;border-bottom:1px solid #181817;padding-bottom:3mm}.ed p{font-size:13pt;line-height:1.8}
   .toc{page-break-after:always}.toc li{font-size:13pt;margin:3mm 0}
-  .piece{page-break-before:always}.piece .g{font:10pt Arial,sans-serif;color:#A67B2B}.piece h3{font-size:26pt;font-weight:normal;margin:3mm 0 2mm}.piece .by{font:11pt Arial,sans-serif;color:#555;margin-bottom:10mm}.piece .b{font-size:13pt;line-height:1.85;white-space:pre-wrap}.piece .l{font:9pt Arial,sans-serif;color:#555;margin-top:8mm}
+  .piece{page-break-before:always}.piece .g{font:10pt Arial,sans-serif;color:#A67B2B}.piece h3{font-size:26pt;font-weight:normal;margin:3mm 0 2mm}.piece .by{font:11pt Arial,sans-serif;color:#555;margin-bottom:8mm}.piece .cv{width:100%;max-height:70mm;object-fit:cover;margin-bottom:8mm}.piece .b{font-size:13pt;line-height:1.85;white-space:pre-wrap}.piece .l{font:9pt Arial,sans-serif;color:#555;margin-top:8mm}
   </style></head><body>
   <section class="cover"><div class="k">Inkwell · Campus Literary Journal</div><h1>${esc(i.title)}</h1><div class="t">${esc(i.theme)}</div><div class="d">${i.publication_date ? esc(fmtDate(i.publication_date)) : ""}</div></section>
   ${i.editorial_note ? `<section class="ed"><h2>From the editor</h2><p>${esc(i.editorial_note)}</p></section>` : ""}
   <section class="toc"><h2>Contents</h2><ol>${pieces.map(p => `<li>${esc(p.title)} <span style="color:#555">· ${esc(p.author_name)} · ${esc(p.genre)}</span></li>`).join("")}</ol></section>
-  ${pieces.map(p => `<section class="piece"><div class="g">${esc(p.genre)}</div><h3>${esc(p.title)}</h3><div class="by">by ${esc(p.author_name)}</div>${p.body ? `<div class="b">${esc(p.body)}</div>` : ""}${safeUrl(p.gdoc_url) ? `<div class="l">Full text: ${esc(p.gdoc_url)}</div>` : ""}</section>`).join("")}
+  ${pieces.map(p => `<section class="piece"><div class="g">${esc(p.genre)}</div><h3>${esc(p.title)}</h3><div class="by">by ${esc(p.author_name)}</div><img class="cv" src="${esc(coverSrc(p.cover_url, p.genre))}" alt="">${p.body ? `<div class="b">${esc(p.body)}</div>` : ""}${safeUrl(p.gdoc_url) ? `<div class="l">Full text: ${esc(p.gdoc_url)}</div>` : ""}</section>`).join("")}
   </body></html>`;
 }
 

@@ -156,3 +156,11 @@ The page was driven in Chrome (desktop 1280px and phone 375px). The test workspa
 | 58 | US06 | Jira import CSV has Summary/Issue Type=Bug | Pass |
 | 59 | UI | Dark mode toggles | Pass |
 | 60 | UI | No JavaScript errors during the run | Pass |
+
+## 3. Cover image update (7 Dec 2026)
+
+Optional cover images were added (not part of the P05 stories; requested by the team for the look of the portal).
+
+Backend checks (live database, rolled back): 12 / 12 passed — public `covers` bucket with a 2 MB limit; only writers can upload; odd file names rejected; uploaded cover saved with the submission; cover optional; writers can change their own cover only; unknown external image links rejected; a writer cannot reuse another writer's upload; sample pieces have covers; reviewer queue returns covers without author details.
+
+Browser checks: 72 / 72 passed (the 63 earlier checks plus 9 cover checks) — cards and reading view show covers; fake image files rejected; preview before sending; upload saved with the submission; thumbnails in My submissions; switch back to the default image; upload a new cover later; reviewer dialog shows the cover.
