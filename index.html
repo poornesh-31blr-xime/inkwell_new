@@ -319,9 +319,9 @@ function errMsg(e) {
   const m = (e && (e.message || e.error_description || e.msg)) || String(e || "Something went wrong.");
   if (/Failed to fetch|NetworkError/i.test(m)) return "Can't reach the Inkwell server. Check your connection and try again.";
   if (/Invalid login credentials/i.test(m)) return "Email or password is incorrect.";
-  if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in.";
+  if (/Email not confirmed/i.test(m)) return "Your account isn't activated yet. Ask the faculty editor to activate it from the People tab.";
   if (/User already registered/i.test(m)) return "An account with this email already exists. Sign in instead.";
-  if (/rate limit|over_email_send_rate_limit|429/i.test(m)) return "Too many emails have been sent from Inkwell in the last hour, so your account wasn't created. Please try again later, or ask the editor for help.";
+  if (/rate limit|over_email_send_rate_limit|429/i.test(m)) return "Inkwell couldn't create your account just now (too many sign-ups in the last hour). Please try again later, or ask the editor for help.";
   if (/For security purposes, you can only request this after/i.test(m)) return "Please wait a minute before asking for another email.";
   return m;
 }
@@ -513,30 +513,29 @@ async function guidelinesDialog() {
 }
 
 /* ================== AUTH ================== */
+// No emails are sent: sign-up gives an account straight away, and forgotten passwords are reset by the editor (People tab).
 async function viewAuth(app) {
-  const m = S.authMode;
-  const title = m === "signup" ? "Create your account" : m === "reset" ? "Reset your password" : "Welcome back";
+  const m = S.authMode === "signup" ? "signup" : "signin";
   app.innerHTML = `<section class="auth"><div class="auth-form"><div>
-    ${m !== "reset" ? `<div class="seg" role="group" aria-label="Sign in or create account"><button type="button" data-mode="signin" aria-pressed="${m === "signin"}">Sign in</button><button type="button" data-mode="signup" aria-pressed="${m === "signup"}">Create account</button></div>` : ""}
-    <h2 style="margin-top:0">${title}</h2>
+    <div class="seg" role="group" aria-label="Sign in or create account"><button type="button" data-mode="signin" aria-pressed="${m === "signin"}">Sign in</button><button type="button" data-mode="signup" aria-pressed="${m === "signup"}">Create account</button></div>
+    <h2 style="margin-top:0">${m === "signup" ? "Create your account" : "Welcome back"}</h2>
     <form class="f" id="authf" novalidate>
       ${m === "signup" ? `<label for="a-name">Full name</label><input id="a-name" name="name" autocomplete="name"><div class="err" data-err="name"></div>
       <label for="a-role">I am joining as</label><select id="a-role" name="role"><option value="">Choose a role</option><option value="student">Student writer: submit my work</option><option value="reviewer">Reviewer: score assigned pieces</option><option value="tester">Scrum team tester</option></select><div class="err" data-err="role"></div>` : ""}
       <label for="a-email">Email</label><input id="a-email" name="email" type="email" autocomplete="email"><div class="err" data-err="email"></div>
-      ${m !== "reset" ? `<label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="${m === "signup" ? "new-password" : "current-password"}"><div class="err" data-err="password"></div>` : ""}
+      <label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="${m === "signup" ? "new-password" : "current-password"}"><div class="err" data-err="password"></div>
       <div class="form-err" id="a-err" role="alert"></div>
-      <button class="btn" type="submit">${m === "signup" ? "Create account" : m === "reset" ? "Email me a reset link" : "Sign in"}</button>
+      <button class="btn" type="submit">${m === "signup" ? "Create account" : "Sign in"}</button>
     </form>
-    <p style="margin-top:16px">${m === "signin" ? `<button class="linkbtn" type="button" data-mode="reset">Forgot your password?</button>` : m === "reset" ? `<button class="linkbtn" type="button" data-mode="signin">Back to sign in</button>` : ""}</p>
-    ${m === "signup" ? `<p class="hint small">Faculty editors: create an account, then enter your editor code on the Account page.</p>` : ""}
+    ${m === "signin" ? `<p class="hint small" style="margin-top:16px">Forgot your password? Ask the faculty editor to set a temporary one for you.</p>` : `<p class="hint small" style="margin-top:16px">Faculty editors: create an account, then enter your editor code on the Account page.</p>`}
   </div></div>
   <aside class="auth-art" aria-hidden="true"><div class="word">Ink<span class="well">well</span></div><p>Write it, send it, and let two careful readers tell you what they found.</p></aside></section>`;
   const f = $("#authf");
   f.addEventListener("submit", async ev => {
     ev.preventDefault(); $("#a-err").textContent = "";
-    const email = f.email.value.trim(), pw = f.password?.value || "";
+    const email = f.email.value.trim(), pw = f.password.value;
     let ok = fieldErr(f, "email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "Enter a valid email address.");
-    if (m !== "reset") ok = fieldErr(f, "password", pw.length >= 6 ? "" : "Use at least 6 characters.") && ok;
+    ok = fieldErr(f, "password", pw.length >= 6 ? "" : "Use at least 6 characters.") && ok;
     if (m === "signup") { ok = fieldErr(f, "name", f.name.value.trim() ? "" : "Enter your name.") && ok; ok = fieldErr(f, "role", f.role.value ? "" : "Choose a role.") && ok; }
     if (!ok) return;
     const b = f.querySelector("button[type=submit]"); busy(b, true, "Please wait…");
@@ -544,14 +543,11 @@ async function viewAuth(app) {
       if (m === "signin") {
         const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error;
         toast("Signed in."); // onAuthStateChange re-renders
-      } else if (m === "signup") {
-        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: f.name.value.trim(), role: f.role.value }, emailRedirectTo: location.origin + location.pathname } });
-        if (error) throw error;
-        if (!data.session) { $("#app").querySelector(".auth-form>div").innerHTML = `<h2>Check your email</h2><p class="lede">We sent a confirmation link to <b>${esc(email)}</b>. Open it to activate your account, then sign in.</p><button class="btn" type="button" data-mode="signin">Back to sign in</button>`; return; }
-        toast("Account created. Welcome to Inkwell.");
       } else {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
-        $("#app").querySelector(".auth-form>div").innerHTML = `<h2>Check your email</h2><p class="lede">If an account exists for <b>${esc(email)}</b>, a reset link is on its way.</p><button class="btn" type="button" data-mode="signin">Back to sign in</button>`;
+        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: f.name.value.trim(), role: f.role.value } } });
+        if (error) throw error;
+        if (!data.session) { $("#app").querySelector(".auth-form>div").innerHTML = `<h2>Account created</h2><p class="lede">Your account for <b>${esc(email)}</b> needs to be activated before you can sign in. Ask the faculty editor to activate it from the People tab.</p><button class="btn" type="button" data-mode="signin">Back to sign in</button>`; return; }
+        toast("Account created. Welcome to Inkwell.");
       }
     } catch (e) { $("#a-err").textContent = errMsg(e); busy(b, false); }
   });
@@ -745,7 +741,7 @@ document.addEventListener("click", e => {
 });
 
 /* ================== EDITOR DESK (US04, US05, US07, US08, US09, US10, US11, US13, US14, US15, US12) ================== */
-const DESK_TABS = [["new", "New submissions"], ["review", "In review"], ["dash", "Decisions dashboard"], ["publish", "Publication"], ["comments", "Comments"], ["issues", "Issues & deadlines"], ["print", "Print export"], ["feedback", "User testing feedback"]];
+const DESK_TABS = [["new", "New submissions"], ["review", "In review"], ["dash", "Decisions dashboard"], ["publish", "Publication"], ["comments", "Comments"], ["issues", "Issues & deadlines"], ["print", "Print export"], ["feedback", "User testing feedback"], ["people", "People"]];
 async function viewDesk(app) {
   const [rows, reviewers, comments] = await Promise.all([
     rpc("editor_dashboard"),
@@ -805,6 +801,7 @@ function drawDesk() {
   if (t === "issues") drawIssues(box);
   if (t === "print") drawPrint(box);
   if (t === "feedback") drawFeedback(box);
+  if (t === "people") drawPeople(box);
 }
 document.addEventListener("submit", async e => {
   const f = e.target.closest("form.assign"); if (!f) return; e.preventDefault();
@@ -934,6 +931,35 @@ function printHTML(i, pieces) {
   ${pieces.map(p => `<section class="piece"><div class="g">${esc(p.genre)}</div><h3>${esc(p.title)}</h3><div class="by">by ${esc(p.author_name)}</div><img class="cv" src="${esc(coverSrc(p.cover_url, p.genre))}" alt="">${p.body ? `<div class="b">${esc(p.body)}</div>` : ""}${safeUrl(p.gdoc_url) ? `<div class="l">Full text: ${esc(p.gdoc_url)}</div>` : ""}</section>`).join("")}
   </body></html>`;
 }
+
+/* People: accounts and editor-run password resets (no emails are sent) */
+async function drawPeople(box) {
+  box.innerHTML = `<p class="loading">Loading people…</p>`;
+  const people = await rpc("admin_people"); S.people = people;
+  box.innerHTML = `<p class="hint">Everyone with an Inkwell account. If someone forgets their password, or their account says it isn't activated, set a temporary password here and share it with them privately. They can change it on their Account page.</p>
+  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+  ${people.map(x => `<tr><td>${esc(x.full_name)}</td><td>${esc(x.email)}</td><td><span class="pill">${esc(ROLE_LABEL[x.role] || x.role)}</span>${x.confirmed ? "" : ` <span class="pill st-Pending">Not activated</span>`}</td><td class="num">${esc(fmtDate(x.created_at))}</td><td class="num">${x.last_sign_in_at ? esc(fmtDate(x.last_sign_in_at)) : "Never"}</td><td><button class="btn sm alt" type="button" data-setpw="${x.id}">${x.confirmed ? "Set temporary password" : "Activate"}</button></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+const tempPassword = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", r = crypto.getRandomValues(new Uint32Array(10)); return "Ink-" + [...r].map(n => a[n % a.length]).join(""); };
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-setpw]"); if (!b) return;
+  const x = (S.people || []).find(p => p.id === b.dataset.setpw); if (!x) return;
+  openDlg(`${X}<h2 style="margin-top:0">${x.confirmed ? "Set a temporary password" : "Activate account"}</h2><p class="hint">For <b>${esc(x.full_name)}</b> (${esc(x.email)}). ${x.confirmed ? "Their old password stops working." : "This activates the account and sets its password."}</p>
+    <form class="f" id="pwf2" novalidate><label for="tp">Temporary password</label><div class="row"><input id="tp" name="pw" class="grow" value="${tempPassword()}" autocomplete="off" style="font-family:var(--mono)"><button type="button" class="btn sm alt" id="tp-new">New one</button></div><div class="err" data-err="pw"></div>
+    <div class="form-err" id="tp-err"></div><button class="btn" type="submit">Save password</button></form>`);
+  const f = $("#pwf2");
+  $("#tp-new").addEventListener("click", () => { f.pw.value = tempPassword(); });
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); if (!fieldErr(f, "pw", f.pw.value.length >= 6 ? "" : "Use at least 6 characters.")) return;
+    const btn = f.querySelector("button[type=submit]"); busy(btn, true);
+    try {
+      await rpc("admin_set_password", { p_user: x.id, p_password: f.pw.value });
+      $("#dlg-body").innerHTML = `${X}<h2 style="margin-top:0">Password saved</h2><p>Share this with <b>${esc(x.full_name)}</b> privately:</p><p style="font:500 22px var(--mono);margin:12px 0" id="tp-show">${esc(f.pw.value)}</p><p class="hint">They sign in with ${esc(x.email)} and this password, then change it under Account → Change password.</p><button class="btn" type="button" data-close>Done</button>`;
+      toast("Password saved."); drawPeople($("#desk"));
+    } catch (e2) { $("#tp-err").textContent = errMsg(e2); busy(btn, false); }
+  });
+});
 
 /* User testing feedback admin (US12) */
 async function drawFeedback(box) {
