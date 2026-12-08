@@ -179,6 +179,24 @@ dialog::backdrop{background:rgba(24,24,23,.6)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .linkbtn{border:0;background:none;padding:0;color:var(--ochre);text-decoration:underline;cursor:pointer;font:600 14px var(--sans)}
 
+
+/* branding splash */
+#splash{position:fixed;inset:0;z-index:100;background:#181817;color:#F3F0EA;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .5s ease,visibility .5s}
+#splash[hidden]{display:none}
+#splash.out{opacity:0;visibility:hidden}
+#splash .mark{width:min(34vw,150px);height:auto}
+#splash .drop{transform-origin:50% 0;animation:sp-drop .9s cubic-bezier(.3,1.4,.5,1) both}
+#splash .nib{animation:sp-fade .5s .7s both}
+#splash .word{font:500 clamp(64px,13vw,136px)/.9 var(--serif);letter-spacing:-.045em;margin:18px 0 0;animation:sp-up .7s .5s both}
+#splash .word .well{color:#D4A64E}
+#splash .tag{font:400 clamp(17px,2.4vw,21px)/1.5 var(--serif);color:rgba(243,240,234,.72);margin:14px 0 30px;max-width:34ch;animation:sp-up .7s .75s both}
+#splash .enter{background:#F3F0EA;color:#181817;border:0;border-radius:999px;font:600 15px var(--sans);padding:13px 28px;cursor:pointer;animation:sp-up .6s 1.05s both}
+#splash .enter:hover{background:#D4A64E}
+#splash .enter:focus-visible{outline:2px solid #D4A64E;outline-offset:3px}
+@keyframes sp-drop{0%{transform:translateY(-60px) scaleY(1.25);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes sp-up{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes sp-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font:600 14px var(--sans);transition:transform .25s;z-index:60;max-width:calc(100vw - 24px)}
 #toast.show{transform:translate(-50%,0)}
 #toast.bad{background:var(--bad);color:#fff}
@@ -186,7 +204,10 @@ dialog::backdrop{background:rgba(24,24,23,.6)}
 .guide-list{counter-reset:none}
 .guide-item{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 0;border-bottom:1px solid var(--soft)}
 .guide-item h3{font-size:20px}
-.guide-item p{font:400 18px/1.7 var(--serif);margin:0;max-width:62ch}
+.guide-item p,.guide-item li{font:400 18px/1.7 var(--serif);max-width:62ch}
+.guide-item p{margin:0 0 6px}
+.rule ul{margin:0;padding-left:1.2em}.rule li{margin:0 0 6px}.rule li::marker{color:var(--ochre)}
+.small-rule p,.small-rule li{font-size:15px;line-height:1.6}
 .footer{border-top:1px solid var(--line);margin-top:40px;padding-top:16px;font-size:13px;color:var(--mut)}
 
 @media (max-width:860px){
@@ -212,6 +233,12 @@ dialog::backdrop{background:rgba(24,24,23,.6)}
 </style>
 </head>
 <body>
+<div id="splash" hidden role="dialog" aria-modal="true" aria-labelledby="splash-word">
+  <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path class="drop" d="M20 3C15 12 7 19 7 27a13 13 0 0026 0C33 19 25 12 20 3Z" fill="#D4A64E"/><path class="nib" d="M20 12L15 28l5-3 5 3-5-16Z" fill="#181817"/></svg>
+  <h1 class="word" id="splash-word">Ink<span class="well">well</span></h1>
+  <p class="tag">The campus literary journal. Write it, send it, and let two careful readers tell you what they found.</p>
+  <button class="enter" type="button" id="splash-enter">Enter the journal</button>
+</div>
 <header class="top">
   <div class="bar">
     <a class="brand" href="#/" aria-label="Inkwell home">
@@ -294,6 +321,8 @@ function errMsg(e) {
   if (/Invalid login credentials/i.test(m)) return "Email or password is incorrect.";
   if (/Email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in.";
   if (/User already registered/i.test(m)) return "An account with this email already exists. Sign in instead.";
+  if (/rate limit|over_email_send_rate_limit|429/i.test(m)) return "Too many emails have been sent from Inkwell in the last hour, so your account wasn't created. Please try again later, or ask the editor for help.";
+  if (/For security purposes, you can only request this after/i.test(m)) return "Please wait a minute before asking for another email.";
   return m;
 }
 function openDlg(html) { $("#dlg-body").innerHTML = html; const d = $("#dlg"); if (!d.open) d.showModal(); $("#dlg-body").scrollTop = 0; }
@@ -465,16 +494,22 @@ async function loadComments(p) {
 }
 
 /* ================== GUIDELINES (US01) ================== */
+// A rule's lines that start with "- " become bullet points; other lines stay as paragraphs.
+function ruleHTML(t) {
+  const out = []; let list = [];
+  const flush = () => { if (list.length) { out.push(`<ul>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`); list = []; } };
+  String(t || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => { if (/^[-•]\s*/.test(l)) list.push(l.replace(/^[-•]\s*/, "")); else { flush(); out.push(`<p>${esc(l)}</p>`); } });
+  flush(); return out.join("");
+}
 async function viewGuidelines(app) {
   const g = await q(sb.from("guidelines").select("section,rule,sort").order("sort", { ascending: true }));
-  app.innerHTML = `<h2>Submission guidelines</h2><p class="lede">Read these before you submit. Every piece is reviewed anonymously by two reviewers on originality, language, structure and impact.</p>
-  <div class="guide-list" style="margin-top:12px">${g.map(x => `<div class="guide-item"><h3>${esc(x.section)}</h3><p>${esc(x.rule)}</p></div>`).join("")}
-  <div class="guide-item"><h3>How review works</h3><p>The faculty editor assigns two reviewers. Reviewers never see your name. Each scores four criteria from 1 to 5; the editor then accepts, asks for a revision or declines, with a short note to you.</p></div></div>
+  app.innerHTML = `<h2>Submission guidelines</h2><p class="lede">Read these before you submit. Every piece is reviewed anonymously by two reviewers on structure, storyline, originality, language and impact.</p>
+  <div class="guide-list" style="margin-top:12px">${g.map(x => `<div class="guide-item"><h3>${esc(x.section)}</h3><div class="rule">${ruleHTML(x.rule)}</div></div>`).join("")}</div>
   ${role() === "student" ? `<a class="btn" href="#/submit">Submit a piece</a>` : ""}`;
 }
 async function guidelinesDialog() {
   const g = await q(sb.from("guidelines").select("section,rule,sort").order("sort", { ascending: true }));
-  openDlg(`${X}<h2 style="margin-top:0">Submission guidelines</h2>${g.map(x => `<h3 style="margin-top:18px;font-size:18px">${esc(x.section)}</h3><p>${esc(x.rule)}</p>`).join("")}<button class="btn" type="button" data-close>Close</button>`);
+  openDlg(`${X}<h2 style="margin-top:0">Submission guidelines</h2>${g.map(x => `<h3 style="margin-top:18px;font-size:18px">${esc(x.section)}</h3><div class="rule small-rule">${ruleHTML(x.rule)}</div>`).join("")}<button class="btn" type="button" data-close>Close</button>`);
 }
 
 /* ================== AUTH ================== */
@@ -586,7 +621,7 @@ async function viewSubmit(app) {
       <p class="hint small" style="margin:6px 0 0" id="s-cover-hint">JPG, PNG or WebP, up to 2 MB. Without one, a default image for your genre is used.</p>
       <button type="button" class="linkbtn" id="s-cover-clear" hidden>Remove image</button><div class="err" data-err="cover"></div></div></div>
     <label for="s-body">Text for the magazine page <span class="opt">(optional)</span></label><textarea id="s-body" name="body" placeholder="Paste your piece here if you'd like it shown in full when published."></textarea><div class="wc" id="s-wc"></div><div class="err" data-err="body"></div>
-    <label class="check"><input type="checkbox" name="orig"> <span>This is my own original work and hasn't been published elsewhere. I understand plagiarised work will be declined.</span></label><div class="err" data-err="orig"></div>
+    <label class="check"><input type="checkbox" name="orig"> <span>This is my own work and at least 90% original. Anything borrowed from other sources is properly cited, and I've disclosed any AI-generated content and any earlier publication (including blogs). I understand plagiarism may lead to rejection.</span></label><div class="err" data-err="orig"></div>
     <div class="form-err" id="s-err" role="alert"></div>
     <button class="btn" type="submit">Send for review</button>
   </form>`;
@@ -617,7 +652,7 @@ async function viewSubmit(app) {
     ok = fieldErr(f, "genre", v.genre ? "" : "Choose a genre.") && ok;
     ok = fieldErr(f, "link", !v.link ? "Add the Google Docs link to your piece." : isGdoc(v.link) ? "" : "Use a Google Docs link that starts with https://docs.google.com/document/") && ok;
     ok = fieldErr(f, "body", limit() ? (v.genre === "Poetry" ? "Poetry is limited to 40 lines." : "Prose is limited to 2,000 words.") : "") && ok;
-    ok = fieldErr(f, "orig", f.orig.checked ? "" : "Confirm that the work is your own.") && ok;
+    ok = fieldErr(f, "orig", f.orig.checked ? "" : "Confirm that the work is your own and at least 90% original.") && ok;
     if (!ok) { f.querySelector('[aria-invalid="true"]')?.focus(); return; }
     const b = f.querySelector("button[type=submit]"); busy(b, true, "Sending…");
     try {
@@ -670,14 +705,17 @@ document.addEventListener("click", e => {
 });
 
 /* ================== REVIEWER QUEUE (US04, US05, US09) ================== */
-const CRIT = [["originality", "Originality", "Fresh idea, voice or angle"], ["language", "Language", "Word choice, grammar, clarity"], ["structure", "Structure", "Shape, pacing and coherence"], ["impact", "Impact", "How strongly it stays with you"]];
+const CRIT = [["structure", "Structure", "Shape, pacing and coherence"], ["storyline", "Storyline", "Narrative arc, plot or flow of ideas"], ["originality", "Originality", "Fresh idea, voice or angle"], ["language", "Language", "Word choice, grammar, clarity"], ["impact", "Impact", "How strongly it stays with you"]];
+const f1 = v => v == null ? "—" : Number(v).toFixed(1);
+const sv = v => v == null ? "—" : v;
+const reviewAvg = r => { const xs = CRIT.map(([k]) => r[k]).filter(v => v != null); return xs.reduce((a, b) => a + b, 0) / xs.length; };
 async function viewQueue(app) {
   const rows = await rpc("my_queue");
   S.queue = rows;
   const open = rows.filter(r => r.status === "Under Review" && !r.reviewed), done = rows.filter(r => r.reviewed), closed = rows.filter(r => !r.reviewed && r.status !== "Under Review");
   const card = r => `<article class="panel ${gk(r.genre)}" style="border-top:4px solid var(--gc)"><div class="row" style="justify-content:space-between"><span class="meta"><span>${esc(r.ref)}</span><span>${esc(r.genre)}</span><span>Sent ${esc(fmtDate(r.submitted_at))}</span></span>${r.reviewed ? `<span class="pill st-Accepted">Reviewed</span>` : `<span class="pill ${sk(r.status)}">${esc(r.status)}</span>`}</div>
     <h3 style="margin-top:8px">${esc(r.title)}</h3>
-    ${r.reviewed ? `<p class="small hint">Your scores: Originality ${r.originality} · Language ${r.language} · Structure ${r.structure} · Impact ${r.impact} → average ${((r.originality + r.language + r.structure + r.impact) / 4).toFixed(2)}</p>` : r.status === "Under Review" ? `<button class="btn sm" type="button" data-review="${r.submission_id}" style="margin-top:8px">Read and score</button>` : `<p class="small hint">This piece is closed for review.</p>`}</article>`;
+    ${r.reviewed ? `<p class="small hint">Your scores: ${CRIT.filter(([k]) => r[k] != null).map(([k, l]) => `${l} ${r[k]}`).join(" · ")} → average ${reviewAvg(r).toFixed(2)}</p>` : r.status === "Under Review" ? `<button class="btn sm" type="button" data-review="${r.submission_id}" style="margin-top:8px">Read and score</button>` : `<p class="small hint">This piece is closed for review.</p>`}</article>`;
   app.innerHTML = `<h2>My review queue</h2><p class="lede">Only pieces assigned to you appear here. Author names are hidden so you can judge the writing on its own.</p>
   <h3 style="margin-top:24px">To review (${open.length})</h3><div class="cols" style="margin-top:10px">${open.map(card).join("") || `<div class="empty">Nothing waiting. The editor will assign pieces to you here.</div>`}</div>
   <h3 style="margin-top:28px">Reviewed by you (${done.length})</h3><div class="cols" style="margin-top:10px">${done.map(card).join("") || `<div class="empty">Your submitted reviews will appear here.</div>`}</div>
@@ -691,7 +729,7 @@ document.addEventListener("click", e => {
   ${safeUrl(r.gdoc_url) ? `<a class="btn alt" href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Open the Google Doc</a>` : ""}
   <form class="f" id="revf" novalidate style="margin-top:10px">
     ${CRIT.map(([k, l, d]) => `<fieldset style="border:0;padding:0;margin:18px 0 0"><legend class="lbl" style="margin:0 0 8px">${l}<span class="crit-desc">${d}</span></legend><div class="score">${[1, 2, 3, 4, 5].map(n => `<input type="radio" id="${k}${n}" name="${k}" value="${n}"><label for="${k}${n}" aria-label="${l} ${n} of 5">${n}</label>`).join("")}</div><div class="err" data-err="${k}"></div></fieldset>`).join("")}
-    <p class="hint small" style="margin-top:12px">1 = weak, 5 = excellent. Every criterion needs a whole-number score from 1 to 5.</p>
+    <p class="hint small" style="margin-top:12px">1 = weak, 5 = excellent. All five criteria need a whole-number score from 1 to 5.</p>
     <label for="rc">Comment for the editor <span class="opt">(optional)</span></label><textarea id="rc" name="comment" maxlength="2000" style="min-height:90px"></textarea>
     <div class="form-err" id="r-err" role="alert"></div>
     <button class="btn" type="submit">Submit scores</button> <button class="btn alt" type="button" data-close>Cancel</button>
@@ -699,9 +737,9 @@ document.addEventListener("click", e => {
   $("#revf").addEventListener("submit", async ev => {
     ev.preventDefault(); const f = ev.target; let ok = true; const v = {};
     CRIT.forEach(([k]) => { const val = Number(f.elements[k].value); v[k] = val; const box = f.querySelector(`[data-err="${k}"]`); box.textContent = (val >= 1 && val <= 5) ? "" : "Choose a score from 1 to 5."; if (!(val >= 1 && val <= 5)) ok = false; });
-    if (!ok) { $("#r-err").textContent = "Score all four criteria before submitting."; return; }
+    if (!ok) { $("#r-err").textContent = "Score all five criteria before submitting."; return; }
     const btn = f.querySelector("button[type=submit]"); busy(btn, true, "Submitting…");
-    try { await rpc("submit_review", { p_submission: r.submission_id, p_originality: v.originality, p_language: v.language, p_structure: v.structure, p_impact: v.impact, p_comment: f.comment.value.trim() }); closeDlg(); toast("Scores submitted."); render(); }
+    try { await rpc("submit_review", { p_submission: r.submission_id, p_originality: v.originality, p_language: v.language, p_structure: v.structure, p_impact: v.impact, p_storyline: v.storyline, p_comment: f.comment.value.trim() }); closeDlg(); toast("Scores submitted."); render(); }
     catch (e2) { $("#r-err").textContent = errMsg(e2); busy(btn, false); }
   });
 });
@@ -741,9 +779,9 @@ function drawDesk() {
   }
   if (t === "dash") {
     const list = rows.filter(r => r.review_count >= 2).sort((a, b) => (b.avg_score ?? -1) - (a.avg_score ?? -1));
-    box.innerHTML = `<p class="hint">Pieces with both reviews in, highest average first. Average = (originality + language + structure + impact) ÷ 4, averaged across both reviewers. Select a piece to record a decision.</p>
-    ${list.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>#</th><th>Ref</th><th>Title</th><th>Author</th><th>Genre</th><th class="num">Average</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Struct.</th><th class="num">Impact</th><th>Status</th><th></th></tr></thead><tbody>
-    ${list.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(r.author_name)}</td><td>${esc(r.genre)}</td><td class="num">${avgCell(r)}</td><td class="num">${Number(r.avg_originality).toFixed(1)}</td><td class="num">${Number(r.avg_language).toFixed(1)}</td><td class="num">${Number(r.avg_structure).toFixed(1)}</td><td class="num">${Number(r.avg_impact).toFixed(1)}</td><td><span class="pill ${sk(r.status)}">${esc(r.status)}</span></td><td><button class="btn sm ${r.status === "Reviewed" ? "" : "alt"}" type="button" data-decide="${r.id}">${r.status === "Reviewed" ? "Decide" : "View"}</button></td></tr>`).join("")}</tbody></table></div>`
+    box.innerHTML = `<p class="hint">Pieces with both reviews in, highest average first. Each review's average is the mean of its five scores (structure, storyline, originality, language, impact), then averaged across both reviewers. Older sample reviews were scored before Storyline was added, so their average uses four scores. Select a piece to record a decision.</p>
+    ${list.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>#</th><th>Ref</th><th>Title</th><th>Author</th><th>Genre</th><th class="num">Average</th><th class="num">Struct.</th><th class="num">Story.</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Impact</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td>${esc(r.author_name)}</td><td>${esc(r.genre)}</td><td class="num">${avgCell(r)}</td><td class="num">${f1(r.avg_structure)}</td><td class="num">${f1(r.avg_storyline)}</td><td class="num">${f1(r.avg_originality)}</td><td class="num">${f1(r.avg_language)}</td><td class="num">${f1(r.avg_impact)}</td><td><span class="pill ${sk(r.status)}">${esc(r.status)}</span></td><td><button class="btn sm ${r.status === "Reviewed" ? "" : "alt"}" type="button" data-decide="${r.id}">${r.status === "Reviewed" ? "Decide" : "View"}</button></td></tr>`).join("")}</tbody></table></div>`
       : `<div class="empty" style="margin-top:10px">No piece has two reviews yet.</div>`}
     <h3 style="margin-top:28px">Not yet scored by both reviewers</h3>
     <div class="tw" style="margin-top:10px"><table><thead><tr><th>Ref</th><th>Title</th><th>Status</th><th>Reviews</th></tr></thead><tbody>${rows.filter(r => r.review_count < 2).map(r => `<tr><td>${esc(r.ref)}</td><td>${esc(r.title)}</td><td><span class="pill ${sk(r.status)}">${esc(r.status)}</span></td><td>${r.review_count} of 2</td></tr>`).join("") || `<tr><td colspan="4" class="hint">None</td></tr>`}</tbody></table></div>`;
@@ -784,9 +822,9 @@ document.addEventListener("click", async e => {
     const canDecide = !r.published;
     openDlg(`${X}<span class="pill ${sk(r.status)}">${esc(r.status)}</span><h2 style="margin-top:12px">${esc(r.title)}</h2>
       <p class="hint">${esc(r.ref)} · ${esc(r.genre)} · by ${esc(r.author_name)}${safeUrl(r.gdoc_url) ? ` · <a href="${esc(safeUrl(r.gdoc_url))}" target="_blank" rel="noopener">Google Doc</a>` : ""}</p>
-      <div class="tw" style="margin-top:14px"><table><thead><tr><th>Reviewer</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Struct.</th><th class="num">Impact</th><th class="num">Average</th></tr></thead><tbody>
-      ${(r.reviews || []).map(v => `<tr><td>${esc(v.reviewer)}</td><td class="num">${v.originality}</td><td class="num">${v.language}</td><td class="num">${v.structure}</td><td class="num">${v.impact}</td><td class="num">${Number(v.average).toFixed(2)}</td></tr>`).join("")}
-      <tr><th>Overall</th><th class="num">${Number(r.avg_originality).toFixed(1)}</th><th class="num">${Number(r.avg_language).toFixed(1)}</th><th class="num">${Number(r.avg_structure).toFixed(1)}</th><th class="num">${Number(r.avg_impact).toFixed(1)}</th><th class="num">${r.avg_score != null ? Number(r.avg_score).toFixed(2) : "—"}</th></tr></tbody></table></div>
+      <div class="tw" style="margin-top:14px"><table><thead><tr><th>Reviewer</th><th class="num">Struct.</th><th class="num">Story.</th><th class="num">Orig.</th><th class="num">Lang.</th><th class="num">Impact</th><th class="num">Average</th></tr></thead><tbody>
+      ${(r.reviews || []).map(v => `<tr><td>${esc(v.reviewer)}</td><td class="num">${sv(v.structure)}</td><td class="num">${sv(v.storyline)}</td><td class="num">${sv(v.originality)}</td><td class="num">${sv(v.language)}</td><td class="num">${sv(v.impact)}</td><td class="num">${Number(v.average).toFixed(2)}</td></tr>`).join("")}
+      <tr><th>Overall</th><th class="num">${f1(r.avg_structure)}</th><th class="num">${f1(r.avg_storyline)}</th><th class="num">${f1(r.avg_originality)}</th><th class="num">${f1(r.avg_language)}</th><th class="num">${f1(r.avg_impact)}</th><th class="num">${r.avg_score != null ? Number(r.avg_score).toFixed(2) : "—"}</th></tr></tbody></table></div>
       ${(r.reviews || []).filter(v => v.comment).map(v => `<div class="note"><b>${esc(v.reviewer)}</b>${esc(v.comment)}</div>`).join("")}
       ${canDecide ? `<form class="f" id="decf" novalidate><label for="dec">Decision</label><select id="dec" name="dec"><option value="">Choose a decision</option>${["Accepted", "Revise", "Declined"].map(x => `<option ${r.status === x ? "selected" : ""}>${x}</option>`).join("")}</select><div class="err" data-err="dec"></div>
       <label for="dnote">Note to the writer</label><textarea id="dnote" name="note" style="min-height:110px" placeholder="Thank the writer, say what worked, and what to improve.">${esc(r.decision_note || "")}</textarea><div class="wc" id="dwc"></div><div class="err" data-err="note"></div>
@@ -1057,6 +1095,25 @@ async function viewUAT(app) {
 }
 document.addEventListener("click", e => { const t = e.target.closest("[data-uat-role]"); if (t) { S.uatRole = t.dataset.uatRole; render(); } });
 
+/* ================== BRANDING SPLASH ================== */
+(function splash() {
+  const el = $("#splash");
+  const authLink = /access_token|type=recovery|error_description|error_code/.test(location.hash + location.search);
+  let seen = false; try { seen = sessionStorage.getItem("inkwell-entered") === "1"; } catch (e) { }
+  if (seen || authLink) return;
+  el.hidden = false; document.body.style.overflow = "hidden";
+  const enter = () => {
+    try { sessionStorage.setItem("inkwell-entered", "1"); } catch (e) { }
+    el.classList.add("out"); document.body.style.overflow = "";
+    setTimeout(() => { el.hidden = true; $("#app").focus({ preventScroll: true }); }, 520);
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = e => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); enter(); } };
+  $("#splash-enter").addEventListener("click", enter);
+  document.addEventListener("keydown", onKey);
+  setTimeout(() => $("#splash-enter").focus({ preventScroll: true }), 60);
+})();
+
 /* ================== BOOT ================== */
 (async function boot() {
   if (!window.supabase || !window.supabase.createClient) {
@@ -1076,7 +1133,9 @@ document.addEventListener("click", e => { const t = e.target.closest("[data-uat-
   const { data } = await sb.auth.getSession(); S.session = data.session;
   try { await loadProfile(); } catch (e) { console.error(e); }
   S.booted = true;
-  if (/access_token|type=recovery|error_description/.test(location.hash)) history.replaceState(null, "", location.pathname + "#/");
+  const linkErr = new URLSearchParams((location.hash.split("#").pop() || "").replace(/^\//, "")).get("error_description") || new URLSearchParams(location.search).get("error_description");
+  if (/access_token|type=recovery|error_description/.test(location.hash + location.search)) history.replaceState(null, "", location.pathname + "#/");
+  if (linkErr) setTimeout(() => toast(/expired|invalid/i.test(linkErr) ? "That email link has expired or was already used. Request a new one." : linkErr, true), 300);
   render();
 })();
 </script>
